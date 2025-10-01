@@ -169,7 +169,7 @@ export default function CameraPreview({
         />
 
          {/* Dot-Overlay (gespiegelt wie Video) */}
-        <div className="pointer-events-none absolute inset-0 -scale-x-100">
+        <div className="pointer-events-none absolute inset-0">
           {cursor?.active && (
             <div
               className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 shadow ${DOT_STYLES[dotColor]}`}
@@ -184,8 +184,8 @@ export default function CameraPreview({
           <button
             type="button"
             onClick={() => setPickerOpen((v) => !v)}
-            title="Dot-Farbe wählen"
-            className={`h-6 w-6 rounded-full ring-2 ring-white/20 shadow-sm transition hover:ring-white/40 ${DOT_STYLES[dotColor]}`}
+            title="Select Dot Color"
+            className={`h-3 w-3 rounded-full ring-2 ring-white/20 shadow-sm transition hover:ring-white/40 ${DOT_STYLES[dotColor]}`}
             aria-expanded={pickerOpen}
             aria-haspopup="true"
           />

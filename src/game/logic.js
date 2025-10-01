@@ -71,6 +71,7 @@ export function handleGuess(
     hit,
     { wrongTimePenalty = 5, rightScore = 1, repick = true, pickOptions } = {}
     ) {
+    console.count("handleGuess")
     const s = getState();
     if (s.phase !== "running" || !s.targetCountry) return;
 
@@ -86,7 +87,7 @@ export function handleGuess(
     if (correct) {
         flashFeedback("correct");
         addScore(rightScore);
-        incStreak();
+        
 
         // History/Stats
         recordGuess({

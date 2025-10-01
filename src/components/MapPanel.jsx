@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { subscribe } from "../game/state.js";
 import MapCanvas from "./MapCanvas.jsx";
+import GameFeedbackOverlay from "./GameFeedbackOverlay.jsx";
 
 export default function MapPanel({
     children,
@@ -33,6 +34,7 @@ export default function MapPanel({
         <div className="relative h-full w-full min-h-0">
             <MapCanvas {...canvasProps} className="w-full h-full min-h-0" />
             <div className="pointer-events-none absolute inset-0">
+            <GameFeedbackOverlay />
             {children}
             </div>
         </div>

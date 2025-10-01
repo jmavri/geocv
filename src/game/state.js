@@ -32,6 +32,7 @@ const initialState = () => ({
 
     // Guess-Feedback
     flash: null,
+    flashSeq: 0,
 
     // CV
     cv: { 
@@ -46,6 +47,8 @@ const initialState = () => ({
 
 let state = initialState();
 let flashTimer = null;
+let lastFlashKind = null;
+let lastFlashTs = 0;
 
 function makeSnapshot() {
     return typeof structuredClone === "function"
@@ -300,17 +303,35 @@ export function moveAimAndPan(dx, dy, edge = INPUT.EDGE_MARGIN_PX) {
     emit();
 }
 
+
 export function flashFeedback(kind, durationMs = 2000) {
-    // kind: 'correct' | 'wrong' | null
-    state.flash = kind;
-    emit();
-    if (flashTimer) clearTimeout(flashTimer);
+    // optional: Doppel-Trigger innerhalb von 150ms ignorieren
+    const now = performance.now();
+    if (kind && lastFlashKind === kind && (now - lastFlashTs) < 150) {
+        return;
+    }
+    lastFlashKind = kind;
+    lastFlashTs = now;
+
+    if (flashTimer) {
+        clearTimeout(flashTimer);
+        flashTimer = null;
+    }
+
     if (kind) {
+        state.flash = kind;                 // 'correct' | 'wrong'
+        state.flashSeq = (state.flashSeq || 0) + 1;  // << NEU: genau 1x je neuem Flash
+        emit();
+
         flashTimer = setTimeout(() => {
-        state.flash = null;
+        state.flash = null;               // UI wieder ausblenden
         emit();
         flashTimer = null;
         }, durationMs);
+    } else {
+        // explizites Löschen (falls gebraucht)
+        state.flash = null;
+        emit();
     }
 }
 

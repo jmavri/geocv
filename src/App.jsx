@@ -25,12 +25,44 @@ import { findCountryAtLonLat } from './geo/hitTest.js'
 // I: Input
 import { enableKeyboard, disableKeyboard } from './input/keyboard.js'
 
+// I: Icons
+import { GithubIcon, QuestionmarkIcon } from './assets/icons/icons.jsx'
+
+// I: InstructionHelpers
+import {
+  getInstructionCompleted,
+  setInstructionCompleted,
+  resetInstructionFlag,
+} from "./utils/instructionFlag.js";
+
 /* const LogoPath = require('../public/logo.png') */
 
 function App() {
   const projectionRef = useRef(null);
   const featuresRef = useRef(null);
   const width = 900, height = 540;
+
+  const [showInstruction, setShowInstruction] = useState(() => getInstructionCompleted() !== true);
+
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === "geocv:instructionCompleted") {
+        setShowInstruction(e.newValue !== "true");
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const completeInstruction = () => {
+    setInstructionCompleted(true);
+    setShowInstruction(false);
+  };
+
+  const restartInstruction = () => {
+    resetInstructionFlag();
+    setShowInstruction(true);
+  };
 
   useEffect(() => {
     enableKeyboard();
@@ -81,9 +113,41 @@ function App() {
             </a>
             <h1 className="truncate text-lg font-semibold tracking-tight">GeoCV</h1>
           </div>
-          <div className="justify-self-end text-xs font-thin opacity-70 whitespace-nowrap">Instructions HERE</div>
+          
+            <button className="justify-self-end flex gap-1 items-center text-xs font-thin opacity-70 whitespace-nowrap p-2 rounded-md hover:bg-white/15 hover:text-sky-300">
+              <QuestionmarkIcon className="h-4 w-4" title="Instructions" />
+              <p>Instructions</p>
+            </button>
+          
         </div>
       </header>
+
+
+
+      {showInstruction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="w-full max-w-md rounded-xl bg-white/10 p-4 ring-1 ring-white/15">
+            <h2 className="text-lg font-semibold mb-2">Kurz-Intro</h2>
+            <p className="text-sm opacity-85">
+              Bewege den Cursor mit der Hand, zoome später per Geste, und &quot;Open Hand&quot; setzt den Guess.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                className="rounded-md px-3 py-1.5 text-sm bg-white/10 hover:bg-white/15"
+                onClick={() => setShowInstruction(false)} // nur schließen (ohne Flag)
+              >
+                Später
+              </button>
+              <button
+                className="rounded-md px-3 py-1.5 text-sm bg-emerald-500/80 hover:bg-emerald-500 text-black"
+                onClick={completeInstruction} // Flag setzen
+              >
+                Verstanden
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Map View */}
       <MapPanel
@@ -113,9 +177,31 @@ function App() {
       </aside>
 
       {/* Footer / Docs Placeholder (optional) */}
-      <footer className="col-span-12 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-center text-xs opacity-60">
-        © 2025 <a target='_blank' href='https://github.com/jmavri' className='hover:text-sky-300'>Panagiotis Mavridis</a> · <a href="mailto:panagiotis.mavridis@cons-as.de?subject=GeoCV is awesome!" className='underline hover:text-sky-300'>panagiotis.mavridis@cons-as.de</a>
-      </footer>
+      { /* Move into dedic file */}
+      <footer className="col-span-12 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-center text-xs opacity-80">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span>© {new Date().getFullYear()}</span>
+        <span>·</span>
+        <a
+          href="https://github.com/jmavri"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 hover:text-sky-300"
+          aria-label="Panagiotis Mavridis auf GitHub"
+        >
+          <GithubIcon className="h-6 w-6" title="GitHub" />
+          <span>Panagiotis Mavridis</span>
+        </a>
+        <span>·</span>
+        <a
+          href="mailto:panagiotis.mavridis@cons-as.de?subject=GeoCV%20is%20awesome!"
+          className="underline hover:text-sky-300"
+        >
+          panagiotis.mavridis@cons-as.de
+        </a>
+      </div>
+    </footer>
+
 
     </div>
   </div>
