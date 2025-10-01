@@ -1,0 +1,42 @@
+// src/components/MapPanel.jsx
+import { useEffect, useMemo, useState } from "react";
+import { subscribe } from "../game/state.js";
+import MapCanvas from "./MapCanvas.jsx";
+
+export default function MapPanel({
+    children,
+    className = "",
+    ...canvasProps   // { width, height, onProjectionChange, onFeaturesLoaded, ... }
+    }) {
+    const [phase, setPhase] = useState("idle");
+
+    useEffect(() => {
+        const unsub = subscribe((s) => setPhase(s.phase));
+        return () => unsub();
+    }, []);
+
+    const borderClass = useMemo(() => {
+        switch (phase) {
+        case "running":  return "border-emerald-500/60 shadow-[0_0_0_2px_rgba(16,185,129,.2)]";
+        case "paused":   return "border-sky-400/60";
+        case "gameover": return "border-rose-500/60";
+        case "idle":
+        default:         return "border-amber-400/60";
+        }
+    }, [phase]);
+
+    return (
+        <section
+        id="map-view"
+        className={`col-span-12 lg:col-span-9 rounded-xl border bg-white/5 p-4 h-full min-h-0 overflow-hidden ${borderClass} ${className}`}
+        >
+        <div className="relative h-full w-full min-h-0">
+            <MapCanvas {...canvasProps} className="w-full h-full min-h-0" />
+            <div className="pointer-events-none absolute inset-0">
+            {children}
+            </div>
+        </div>
+        </section>
+    );
+}
+
