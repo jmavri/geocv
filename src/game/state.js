@@ -88,11 +88,13 @@ export function setTargetCountry(feature) {
 export function setPan(x, y) {
     state.pan.x = x;
     state.pan.y = y;
+    clampPanToBounds()
     emit();
 }
 export function nudgePan(dx, dy) {
     state.pan.x += dx;
     state.pan.y += dy;
+    clampPanToBounds()
     emit();
 }
 
@@ -102,6 +104,7 @@ export function setCanvasDims(width, height) {
     state.canvas.height = height;
     // Aim sicherheitshalber einklemmen
     clampAimToCanvas();
+    clampPanToBounds();
     emit();
 }
 
@@ -118,6 +121,7 @@ export function nudgeAim(dx, dy) {
     clampAimToCanvas();
     emit();
 }
+
 function clampAimToCanvas() {
     const halfW = state.canvas.width / 2;
     const halfH = state.canvas.height / 2;
@@ -126,10 +130,24 @@ function clampAimToCanvas() {
     state.aim.y = Math.max(-halfH, Math.min(halfH, state.aim.y));
 }
 
+function clampPanToBounds() {
+    const { width, height } = state.canvas || { width: 0, height: 0 };
+    const z = state.zoom?.factor ?? 1;
+
+    // Wie weit der Inhalt gegenüber der View „größer“ ist:
+    // Bei z=1 => 0 (kein Pan), bei z>1 => wächst linear.
+    const maxX = Math.max(0, Math.floor((width  * (z - 1)) / 2));
+    const maxY = Math.max(0, Math.floor((height * (z - 1)) / 2));
+
+    state.pan.x = Math.max(-maxX, Math.min(maxX, state.pan.x));
+    state.pan.y = Math.max(-maxY, Math.min(maxY, state.pan.y));
+}
+
 // NEW: Zoom steuern (Faktor clampen)
 export function setZoomFactor(f) {
     const { min, max } = state.zoom;
     state.zoom.factor = Math.max(min, Math.min(max, f));
+    clampPanToBounds();
     emit();
 }
 export function zoomBy(delta) {
@@ -274,6 +292,7 @@ export function moveAimAndPan(dx, dy, edge = INPUT.EDGE_MARGIN_PX) {
         // Überschuss in Pan umleiten (Pixel → Pixel)
         state.pan.x -= overflowX;
         state.pan.y -= overflowY;
+        clampPanToBounds();
     }
 
     // Safety: niemals außerhalb der Canvas (volle Clamp)

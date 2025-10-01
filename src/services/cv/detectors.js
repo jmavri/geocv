@@ -62,17 +62,29 @@ function opennessFromLandmarks(lms) {
     return { openHand, fist, count };
 }
 
+function cursorFromLandmarks(lms, { mirrorXForLogic = true } = {}) {
+    if (!Array.isArray(lms) || lms.length < 21) return { active:false, x:0.5, y:0.5, conf:0 };
+    const tip = lms[IDX.INDEX_TIP];
+    let x = tip.x;           // 0..1 (links→rechts im Rohbild)
+    const y = tip.y;         // 0..1 (oben→unten)
+    // Für die STEUERLOGIK wollen wir „rechts“ auch rechts:
+    if (mirrorXForLogic) x = 1 - x;
+    return { active: true, x, y, conf: 1 };
+}
+
 // Haupteinstieg: mehrere Gesten pro Frame berechnen
 export function runDetectors(lms, { mirrorX=true } = {}) {
     if (!Array.isArray(lms) || lms.length < 21) return {};
     const pinch = pinchFromLandmarks(lms);
     const fingerDir = fingerDirFromLandmarks(lms, { mirrorX });
     const open = opennessFromLandmarks(lms);
+    const cursor = cursorFromLandmarks(lms, {mirrorXForLogic: mirrorX});
 
     return {
         pinch,                       // { active, norm, strength }
         fingerDir,                   // { active, vx, vy, mag }
         openHand: { active: open.openHand, count: open.count },
         fist:     { active: open.fist,     count: open.count },
+        cursor,
     };
 }
