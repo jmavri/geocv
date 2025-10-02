@@ -3,11 +3,12 @@ import { detect } from "./handRuntime.js";
 import { pinchFromLandmarks } from "./gestures.js";
 import { emitGesture } from "./gestureBus.js";
 
-export function createHandController({ onPinch, onFrame } = {}) {
+export function createHandController({ onPinch, onFrame, onReady } = {}) {
     let running = false;
     let rafId = 0;
     let video = null;
     let prevNow = 0;
+    let readyFired = false;
 
     // einfache Glättung (EMA) auf norm
     let ema = null;
@@ -26,6 +27,10 @@ export function createHandController({ onPinch, onFrame } = {}) {
         const lms = res?.landmarks?.[0] ?? null;
 
         
+        if (!readyFired) {
+            readyFired = true;
+            onReady?.(); // <<— notify manager to flip status to "on"
+            }
 
         // 2) Notify frame + update pinch (with EMA smoothing)
         if (lms) {

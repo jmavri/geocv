@@ -59,12 +59,12 @@ function ensureHiddenVideo() {
 export async function startCV() {
     if (_startPromise) return _startPromise;
     if (state.status === "on") return true;
-
+    
     const { stream } = getCameraState();
     if (!stream) throw new Error("CV start failed: no camera stream (call startCamera() first).");
 
     state.status = "starting"; state.error = null; emit();
-
+    
     _startPromise = (async () => {
         // 1) hidden video an Stream hängen
         const v = ensureHiddenVideo();
@@ -83,13 +83,17 @@ export async function startCV() {
 
                 }
             }
-            }
+            },
+            onReady() {
+                // Flip to "on" when the graph actually runs & detect returned once
+                state.status = "on"; emit();
+            },
         });
         }
 
         // 3) Controller starten
         _controller.start(v);
-        state.status = "on"; emit();
+        
         return true;
     })().catch(err => {
         state.status = "error"; state.error = err; emit();

@@ -1,9 +1,10 @@
 // src/components/instructions/InstructionAimStep.jsx
-import { useEffect, useRef, useMemo } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import { useCamera } from "../services/camera/useCamera";
 import { attachToVideo } from "../services/camera/manager";
 import { useGesture } from "../services/cv/useGesture";
-import { startCV, stopCV, getCVState, setCVMirrorX } from "../services/cv/manager";
+import { startCV, stopCV, getCVState, setCVMirrorX, subscribeCV } from "../services/cv/manager";
+
 
 const DOT_STYLES = {
     cyan:    "bg-cyan-400/80 ring-cyan-300",
@@ -21,6 +22,20 @@ export default function InstructionAimStep({
     const { status, stream } = useCamera();
     const cursor = useGesture("cursor");
 
+    const [cvStatus, setCvStatus] = useState("off");
+    const [showCvLoader, setShowCvLoader] = useState(false);
+
+    useEffect(() => {
+        const unsub = subscribeCV((s) => setCvStatus(s.status));
+        setCVMirrorX(true);
+        return () => unsub();
+        }, []);
+
+    useEffect(() => {
+        if (cvStatus === "starting") setShowCvLoader(true);
+        else setTimeout(() => setShowCvLoader(false), 200);
+        }, [cvStatus]);
+        
     // Kamera-Stream anhängen (gleicher Stream wie überall)
     useEffect(() => {
         if (!stream || !videoRef.current) return;
@@ -52,7 +67,7 @@ export default function InstructionAimStep({
             No clicks needed—just gesture naturally.
         </p>
 
-        <div className="mt-3 relative rounded-md border border-white/10 bg-black/40 overflow-hidden">
+        <div className="mt-3 relative isolate rounded-md border border-white/10 bg-black/40 overflow-hidden">
             <video
             ref={videoRef}
             className={`w-full aspect-video object-cover ${videoClass}`}
@@ -60,6 +75,19 @@ export default function InstructionAimStep({
             playsInline
             autoPlay
             />
+
+            {/* CV Loading overlay */}
+            <div
+                className={`pointer-events-none absolute inset-0 z-10 grid place-items-center
+                            bg-black/50 backdrop-blur-sm transition-opacity duration-200
+                            ${showCvLoader ? "opacity-100" : "opacity-0"}`}
+                aria-hidden={!showCvLoader}
+                >
+                <div className="flex items-center gap-2 text-white text-xs font-medium">
+                    <span className="h-4 w-4 rounded-full border border-white/30 border-t-white animate-spin" />
+                    <span>{cvStatus === "starting" ? "Starting computer vision…" : "Loading…"}</span>
+                </div>
+            </div>
 
             {/* Dot-Overlay */}
             <div className={`pointer-events-none absolute inset-0 ${overlayClass}`}>

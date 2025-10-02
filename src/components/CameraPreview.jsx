@@ -38,6 +38,7 @@ export default function CameraPreview({
   // --- State für CV-Status + Busy-Flag ---
   const [cvOn, setCvOn] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [showCvLoader, setShowCvLoader] = useState(false);
 
   // --- Toggle: Start/Stop für Kamera + CV zusammen ---
   const isCamOn = (status === "granted");
@@ -148,6 +149,16 @@ useEffect(() => {
 }, []); // <-- no deps
 
 
+  useEffect(() => {
+    if (cvStatus === "starting") {
+      setShowCvLoader(true);
+    } else if (cvStatus === "on" || cvStatus === "error" || cvStatus === "off") {
+      // small delay so it doesn’t flicker
+      const t = setTimeout(() => setShowCvLoader(false), 200);
+      return () => clearTimeout(t);
+    }
+  }, [cvStatus]);
+
 
 
   // Dot-Picker START
@@ -190,6 +201,18 @@ useEffect(() => {
           playsInline
           autoPlay
         />
+
+        {/* CV Loading overlay */}
+          <div
+            className={`absolute inset-0 grid place-items-center bg-black/50 backdrop-blur-sm transition-opacity duration-250 z-100
+                        ${showCvLoader ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+            aria-hidden={!showCvLoader}
+          >
+            <div className="flex items-center gap-2 text-white text-xs font-medium">
+              <span className="h-4 w-4 rounded-full border border-white/30 border-t-white animate-spin" />
+              <span>{cvStatus === "starting" ? "Starting computer vision…" : "Loading…"}</span>
+            </div>
+          </div>
 
         {/* Dot-Overlay (gespiegelt wie Video) */}
         <div className="pointer-events-none absolute inset-0 ">
