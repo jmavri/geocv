@@ -1,7 +1,7 @@
 // src/geo/zoom.js
 
 import * as d3 from "d3"
-import { getState, setState } from "../game/state"
+import { getState, setState } from "../game/state.js"
 import { MAP } from "../game/config";
 
 const BASE_SCALE = MAP.BASE_SCALE;

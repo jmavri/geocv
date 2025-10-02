@@ -1,5 +1,4 @@
 // src/game/state.js
-
 import { ZOOMCFG, FEEDBACK, INPUT } from "./config";
 
 const listeners = new Set();

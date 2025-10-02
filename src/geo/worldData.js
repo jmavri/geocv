@@ -9,3 +9,23 @@ export async function loadWorld110m(url = "/data/world-110m.json") {
     const feats = feature(topo, obj);
     return feats.features;
 }
+
+/**
+ * Lädt Features aus einer TopoJSON-Datei.
+ * objectCandidates: string | string[]  -> Name(n) des Topo-Objects
+ */
+export async function loadTopoFeatures(url, objectCandidates) {
+    const topo = await (await fetch(url)).json();
+
+    const candidates = Array.isArray(objectCandidates)
+        ? objectCandidates
+        : [objectCandidates];
+
+    const objName = candidates.find((k) => topo.objects?.[k]);
+    if (!objName) {
+        const keys = Object.keys(topo.objects || {});
+        throw new Error(`Topo object not found. Tried: ${candidates.join(", ")}. Available: ${keys.join(", ")}`);
+    }
+    const feats = feature(topo, topo.objects[objName]);
+    return feats.features;
+}

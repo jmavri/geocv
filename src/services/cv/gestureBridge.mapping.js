@@ -1,6 +1,6 @@
 // src/services/cv/gestureBridge.mapping.js
 import { onGesture } from "./gestureBus";
-import { setInput, getState, pushToast } from "../../game/state";
+import { setInput, getState, pushToast } from "../../game/state.js";
 
 let unsubs = [];
 let enabled = true;
@@ -24,6 +24,7 @@ let wasActive = false;
 export function startMappingBridge() {
     stopMappingBridge();
 
+    
     // ---- Tuning ----
     const DEAD_R = 0.06;   // Deadzone (Radius um die Bildmitte)
     const BASE_GAIN= 1.0;
@@ -34,6 +35,7 @@ export function startMappingBridge() {
     let lastT = performance.now();
 
     unsubs.push(onGesture("cursor", (g) => {
+        
         const now = performance.now();
         if (!g?.active) {
             ex += EMA_A * (0 - ex);
@@ -68,8 +70,40 @@ export function startMappingBridge() {
             setInput({ vx, vy });
     }));
 
+
+
+    /* unsubs.push(onGesture("cursor", (g) => {
+        const now = performance.now();
+
+        if (!g?.active) {
+        ex += EMA_A * (0 - ex);
+        ey += EMA_A * (0 - ey);
+        } else {
+        // Logik: NICHT spiegeln (Overlay rechnet 1 - x selbst)
+        const dxN = (g.x - 0.5);
+        const dyN = (g.y - 0.5);
+        const r   = Math.hypot(dxN, dyN);
+        const k   = (r > DEAD_R) ? 1 : 0;
+        ex += EMA_A * ((dxN * k) - ex);
+        ey += EMA_A * ((dyN * k) - ey);
+        }
+
+        if (now - lastT < STEP_MS) return;
+        lastT = now;
+
+        const z = getState().zoom?.factor ?? 1;
+        const pxPerStep = (MAX_PX_PER_SEC * (STEP_MS / 1000)) / Math.max(1, z);
+
+        const dxPx = ex * pxPerStep;
+        const dyPx = ey * pxPerStep;
+
+        moveAimAndPan(dxPx, dyPx); // ← bewegt Aim + ggf. Pan
+        setInput({ vx: 0, vy: 0 }); // Keyboard-Vektor neutralisieren
+    })); */
+
   // Open Hand -> Guess (wie Enter)
     unsubs.push(onGesture("openHand", (g) => {
+        console.log("openHand Gesture triggered")
         if (!enabled) return;
         if (g.edge !== "rise") return;                 // nur Übergang 0 -> 1
         const now = performance.now();

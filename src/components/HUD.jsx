@@ -82,10 +82,6 @@ export default function HUD({ className = "" }) {
         className={`rounded-xl border border-white/10 p-4 min-h-0 flex flex-col min-h-[280px] transition-colors duration-300 ${bgClass} ${className}`}
         >
 
-            {/* Titel */}
-            <div className="text-center">
-                <div className="text-base font-semibold tracking-wide">HUD</div>
-            </div>
 
               {/* Land / Start Game */}
             <div className="mt-2 text-center">

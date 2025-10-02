@@ -1,6 +1,6 @@
 // src/cv/gestureBridge.debug.js
 import { onGesture } from "./gestureBus";
-import { setCvPinch, setCvFingerDir, setCvOpenHand, setCvFist, pushDebugEvent, flashDebug, pushToast } from "../../game/state";
+import { setCvPinch, setCvFingerDir, setCvOpenHand, setCvFist, pushDebugEvent, flashDebug, pushToast } from "../../game/state.js";
 
 let unsubs = [];
 

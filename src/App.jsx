@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
 import './App.css'
 
 // I: Components
@@ -9,6 +7,7 @@ import HUD from './components/HUD.jsx'
 import MapPanel from './components/MapPanel.jsx'
 import DebugPanel from './components/DebugPanel.jsx'
 import MapOverlay from './components/MapOverlay.jsx'
+import InstructionModal from './components/InstructionModal.jsx'
 
 // I: Game
 import { getState } from './game/state.js'
@@ -21,6 +20,9 @@ import { startMappingBridge, stopMappingBridge } from './services/cv/gestureBrid
 
 // I: Geo
 import { findCountryAtLonLat } from './geo/hitTest.js'
+
+// I: Maps
+import { MAPSETS } from './constants/mapsets.js'
 
 // I: Input
 import { enableKeyboard, disableKeyboard } from './input/keyboard.js'
@@ -35,12 +37,26 @@ import {
   resetInstructionFlag,
 } from "./utils/instructionFlag.js";
 
+// I: HeroUI
+import {Select, SelectSection, SelectItem} from "@heroui/select";
+
 /* const LogoPath = require('../public/logo.png') */
 
 function App() {
   const projectionRef = useRef(null);
   const featuresRef = useRef(null);
   const width = 900, height = 540;
+
+    // Auswahl persistieren
+    const [mapset, setMapset] = useState(() => {
+      const saved = localStorage.getItem("geocv:mapset");
+      const found = MAPSETS.find(m => m.id === saved);
+      return found || MAPSETS[0];
+    });
+
+    useEffect(() => {
+      localStorage.setItem("geocv:mapset", mapset.id);
+    }, [mapset]);
 
   const [showInstruction, setShowInstruction] = useState(() => getInstructionCompleted() !== true);
 
@@ -100,7 +116,7 @@ function App() {
         
         ">
 
-      {/* Header */}
+      {/* Header with Picker */}
       <header id="header" className="col-span-12 rounded-xl border border-white/10 bg-white/5 px-3 py-2
         
       ">
@@ -113,8 +129,51 @@ function App() {
             </a>
             <h1 className="truncate text-lg font-semibold tracking-tight">GeoCV</h1>
           </div>
+
+          {/* Mapset Picker */}
+            <div className="flex items-center gap-2">
+            
+
+            <Select
+              id="mapset"
+              aria-label="Dataset"
+              items={MAPSETS}                    // erwartet: [{ id, label, url, objects }, ...]
+              selectedKeys={[mapset.id]}         // kontrolliert
+              disallowEmptySelection
+              onSelectionChange={(keys) => {
+                const id = Array.from(keys)[0];
+                const next = MAPSETS.find((m) => m.id === id) || MAPSETS[0];
+                setMapset(next);
+              }}
+              // Optik
+              variant="bordered"
+              radius="sm"
+              className="w-56"
+              classNames={{
+                base: "text-white",
+                label: "text-white",
+                trigger:
+                  "bg-black/30 border border-white/10 data-[hover=true]:bg-white/10 " +
+                  "data-[focus=true]:ring-1 data-[focus=true]:ring-sky-400/40",
+                value: "!text-white",
+                listbox: "text-white",
+                popoverContent: "bg-slate-900 border border-white/10",
+              }}
+            >
+              {(item) => (
+                <SelectItem
+                  key={item.id}
+                  className="text-white data-[hover=true]:bg-white/10"
+                >
+                  {item.label}
+                </SelectItem>
+              )}
+            </Select>
+          </div>
           
-            <button className="justify-self-end flex gap-1 items-center text-xs font-thin opacity-70 whitespace-nowrap p-2 rounded-md hover:bg-white/15 hover:text-sky-300">
+            <button 
+              onClick={restartInstruction}
+              className="justify-self-end flex gap-1 items-center text-xs font-thin opacity-70 whitespace-nowrap p-2 rounded-md hover:bg-white/15 hover:text-sky-300">
               <QuestionmarkIcon className="h-4 w-4" title="Instructions" />
               <p>Instructions</p>
             </button>
@@ -125,36 +184,24 @@ function App() {
 
 
       {showInstruction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="w-full max-w-md rounded-xl bg-white/10 p-4 ring-1 ring-white/15">
-            <h2 className="text-lg font-semibold mb-2">Kurz-Intro</h2>
-            <p className="text-sm opacity-85">
-              Bewege den Cursor mit der Hand, zoome später per Geste, und &quot;Open Hand&quot; setzt den Guess.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                className="rounded-md px-3 py-1.5 text-sm bg-white/10 hover:bg-white/15"
-                onClick={() => setShowInstruction(false)} // nur schließen (ohne Flag)
-              >
-                Später
-              </button>
-              <button
-                className="rounded-md px-3 py-1.5 text-sm bg-emerald-500/80 hover:bg-emerald-500 text-black"
-                onClick={completeInstruction} // Flag setzen
-              >
-                Verstanden
-              </button>
-            </div>
-          </div>
-        </div>
+        <InstructionModal
+        open={showInstruction}
+        onClose={() => setShowInstruction(false)}                 // nur schließen (Flag bleibt)
+        onComplete={() => {                                       // Finish
+          setInstructionCompleted(true);
+          setShowInstruction(false);
+        }}
+        />
       )}
 
       {/* Map View */}
       <MapPanel
+        key={mapset.id}
         width={width}
         height={height}
         onProjectionChange={(p) => (projectionRef.current = p)}
         onFeaturesLoaded={(f) => { featuresRef.current = f; setWorldFeatures(f); }}
+        dataSource={mapset}
       >
         <MapOverlay />
       </MapPanel>

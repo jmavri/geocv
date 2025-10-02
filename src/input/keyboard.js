@@ -10,7 +10,7 @@ import {
     reset,
     zoomBy,
     setZoomFactor
-} from "../game/state"
+} from "../game/state.js"
 import { zoomAroundAim } from "../geo/zoom";
 import { ZOOMCFG } from "../game/config";
 

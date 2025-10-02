@@ -16,8 +16,14 @@ let running = false;
 let lastT = 0;
 
 // Tuning
-const SPEED_AIM_PX_PER_FRAME = INPUT.AIM_SPEED_PX_PER_FRAME;
+let SPEED_AIM_PX_PER_FRAME = INPUT.AIM_SPEED_PX_PER_FRAME;
 const EDGE_MARGIN = INPUT.EDGE_MARGIN_PX;
+
+const BASE = Number(INPUT?.AIM_SPEED_PX_PER_SEC) || 600;
+const MIN  = Number(INPUT?.AIM_SPEED_MIN)       || 120;
+const MAX  = Number(INPUT?.AIM_SPEED_MAX)       || 900;
+const EXP  = Number(INPUT?.AIM_ZOOM_EXP)        || 1;
+
 
 
 // optionales Callback für Enter/Pin

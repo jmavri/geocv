@@ -1,9 +1,15 @@
 // src/components/MapCanvas.jsx
 import { useEffect, useRef, useState } from "react";
 import { subscribe, getState, setCanvasDims } from "../game/state.js";
-import { loadWorld110m } from "../geo/worldData.js";
+import { loadTopoFeatures } from "../geo/worldData.js";
 import { createProjection, drawCountries } from "../geo/map2d.js";
 import { findCountryAtLonLat } from "../geo/hitTest.js";
+
+const DEFAULT_DS = {
+    id: "world",
+    url: "/data/world-110m.json",
+    objects: ["countries", "ne_110m_admin_0_countries"],
+};
 
 export default function MapCanvas({
     width,
@@ -11,6 +17,7 @@ export default function MapCanvas({
     className = "",
     onProjectionChange,
     onFeaturesLoaded,
+    dataSource,
 }) {
     const wrapRef = useRef(null);
     const canvasRef = useRef(null);
@@ -19,60 +26,55 @@ export default function MapCanvas({
     const unsubRef = useRef(null);
     const [ready, setReady] = useState(false);
 
-
-  // Canvas vorbereiten + World laden + Dims in State
+    // Daten laden, wenn dataSource wechselt
     useEffect(() => {
-        
         let cancelled = false;
         (async () => {
+        setReady(false);
         const canvas = canvasRef.current;
         if (!canvas) return;
+        const ds = dataSource || DEFAULT_DS;
         ctxRef.current = canvas.getContext("2d");
-
         try {
-            const features = await loadWorld110m("/data/world-110m.json");
+            const features = await loadTopoFeatures(ds.url, ds.objects);
             if (cancelled) return;
             featuresRef.current = features;
             onFeaturesLoaded?.(features);
             setReady(true);
         } catch (e) {
-            console.error("World data load failed:", e);
+            console.error("Data load failed:", e);
         }
         })();
         return () => { cancelled = true; };
-    }, [width, height, onFeaturesLoaded]);
+    }, [dataSource, onFeaturesLoaded]);
 
-        // Optional: responsive Canvas
+    // Responsive Canvas
     useEffect(() => {
         if (!wrapRef.current || !canvasRef.current) return;
         const wrap = wrapRef.current;
         const canvas = canvasRef.current;
 
         const measureAndDraw = () => {
-            const cr = wrap.getBoundingClientRect();
-            const newW = Math.max(1, Math.floor(cr.width));
-            const newH = Math.max(1, Math.floor(cr.height));
-            if (canvas.width !== newW || canvas.height !== newH) {
-            canvas.width  = newW;
+        const cr = wrap.getBoundingClientRect();
+        const newW = Math.max(1, Math.floor(cr.width));
+        const newH = Math.max(1, Math.floor(cr.height));
+        if (canvas.width !== newW || canvas.height !== newH) {
+            canvas.width = newW;
             canvas.height = newH;
             setCanvasDims(newW, newH);
-            }
-            redraw(getState());
+        }
+        redraw(getState());
         };
 
         const ro = new ResizeObserver(() => measureAndDraw());
         ro.observe(wrap);
-
-        // WICHTIG: erst im nächsten Frame messen (nach Layout)
         requestAnimationFrame(measureAndDraw);
 
         return () => ro.disconnect();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, [ready]);
+    }, [ready]);
 
-
-
-  // Zeichnen bei State-Änderungen
+    // Zeichnen bei State-Änderungen
     useEffect(() => {
         if (!ready) return;
         unsubRef.current = subscribe(redraw);
@@ -82,20 +84,20 @@ export default function MapCanvas({
     }, [ready]);
 
     function redraw(state) {
-    const ctx = ctxRef.current;
-    const features = featuresRef.current;
-    if (!ctx || !features) return;
+        const ctx = ctxRef.current;
+        const features = featuresRef.current;
+        if (!ctx || !features) return;
 
-    const { pan, zoom, aim } = state;
-    const projection = createProjection(ctx.canvas, pan, 140, zoom.factor);
-    onProjectionChange?.(projection);
+        const { pan, zoom, aim } = state;
+        const projection = createProjection(ctx.canvas, pan, 140, zoom.factor);
+        onProjectionChange?.(projection);
 
-    const cx = ctx.canvas.width / 2 + aim.x;
-    const cy = ctx.canvas.height / 2 + aim.y;
-    const lonlat = projection.invert([cx, cy]);
-    const hover = lonlat ? findCountryAtLonLat(features, lonlat) : null;
+        const cx = ctx.canvas.width / 2 + aim.x;
+        const cy = ctx.canvas.height / 2 + aim.y;
+        const lonlat = projection.invert([cx, cy]);
+        const hover = lonlat ? findCountryAtLonLat(features, lonlat) : null;
 
-    drawCountries(ctx, features, projection, {
+        drawCountries(ctx, features, projection, {
         crosshairPx: [cx, cy],
         highlight: hover,
         });

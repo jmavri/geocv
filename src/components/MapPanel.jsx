@@ -6,6 +6,7 @@ import GameFeedbackOverlay from "./GameFeedbackOverlay.jsx";
 
 export default function MapPanel({
     children,
+    dataSource,
     className = "",
     ...canvasProps   // { width, height, onProjectionChange, onFeaturesLoaded, ... }
     }) {
@@ -32,7 +33,7 @@ export default function MapPanel({
         className={`col-span-12 lg:col-span-9 rounded-xl border bg-white/5 p-4 h-full min-h-0 overflow-hidden ${borderClass} ${className}`}
         >
         <div className="relative h-full w-full min-h-0">
-            <MapCanvas {...canvasProps} className="w-full h-full min-h-0" />
+            <MapCanvas {...canvasProps} dataSource={dataSource} className="w-full h-full min-h-0" />
             <div className="pointer-events-none absolute inset-0">
             <GameFeedbackOverlay />
             {children}
