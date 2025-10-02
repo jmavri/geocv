@@ -15,13 +15,13 @@ export const MAPSETS = [
     {
         id: "europe",
         label: "Europe",
-        url: "/data/europe.json",
+        url: "/data/europe_trimmed.json",
         objects: ["countries", "ne_110m_admin_0_countries"],
     },
     {
         id: "asia",
         label: "Asia",
-        url: "/data/asia.json",
+        url: "/data/asia_russia_west_hemisphere_removed.json",
         objects: ["countries", "ne_110m_admin_0_countries"],
     },
     {
@@ -36,13 +36,11 @@ export const MAPSETS = [
         url: "/data/south_america.json",
         objects: ["countries", "ne_110m_admin_0_countries"],
     },
-        {
+/*         {
         id: "oceania",
         label: "Oceania",
         url: "/data/oceania.json",
         objects: ["countries", "ne_110m_admin_0_countries"],
-    },
+    }, */
 
-    // Optional: weitere (z. B. einzelne Kontinente)
-    // { id: 'europe', label: 'Europe', url: '/data/europe-110m.json', objects: ['countries'] }
 ];

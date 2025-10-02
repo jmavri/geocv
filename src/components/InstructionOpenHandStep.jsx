@@ -55,7 +55,7 @@ export default function InstructionOpenHandStep({
         setFlashOn(true);
         pushDebugEvent({ icon: "🖐️", label: "Open hand" });
         flashDebug("ok", 700);
-        setTimeout(() => setFlashOn(false), 700);
+        setTimeout(() => setFlashOn(false), 1200);
         }
         prevOpenRef.current = is;
     }, [openHand?.active]);
@@ -63,7 +63,7 @@ export default function InstructionOpenHandStep({
     return (
         <>
         <p className="text-sm opacity-90">
-            Perform an <strong>open hand</strong> gesture to place a guess. The left panel shows the live
+            Perform an <strong>open hand</strong>🖐️ gesture to place a guess. The left panel shows the live
             debug feed; the right panel is your camera preview. When the gesture is detected,
             we’ll flash a visual cue and log an event.
         </p>
@@ -101,7 +101,7 @@ export default function InstructionOpenHandStep({
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div
                     className="rounded-full bg-black/40 ring-2 ring-white/20 px-3 py-1 text-sm
-                                animate-[gg-pop_650ms_cubic-bezier(0.2,0.9,0.2,1)]"
+                                animate-[gg-pop_950ms_cubic-bezier(0.2,0.9,0.2,1)]"
                     >
                     🖐️ Open hand detected
                     </div>

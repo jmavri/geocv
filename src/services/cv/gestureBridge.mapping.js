@@ -103,7 +103,7 @@ export function startMappingBridge() {
 
   // Open Hand -> Guess (wie Enter)
     unsubs.push(onGesture("openHand", (g) => {
-        console.log("openHand Gesture triggered")
+        
         if (!enabled) return;
         if (g.edge !== "rise") return;                 // nur Übergang 0 -> 1
         const now = performance.now();

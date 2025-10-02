@@ -34,11 +34,28 @@ const DOT_STYLES = {
     const target = { x: 0.62, y: 0.42, r: 0.10 }; // normalized target circle
     const shapes = [
         { type: "blob", x: 0.22, y: 0.28, w: 0.22, h: 0.16, hue: 190 },
-        { type: "blob", x: 0.46, y: 0.62, w: 0.18, h: 0.14, hue: 150 },
-        { type: "circle", x: target.x, y: target.y, r: target.r, hue: 150, isTarget: true },
+        { type: "blob", x: 0.46, y: 0.62, w: 0.18, h: 0.14, hue: 190 },
+        { type: "circle", x: target.x, y: target.y, r: target.r, hue: 10, isTarget: true },
     ];
 
-    function drawCanvas(inHit = false) {
+    function Crosshair({ x, y }) {
+        if (x == null || y == null) return null;
+        return (
+            <div
+            className="absolute -translate-x-1/2 -translate-y-1/2"
+            style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+            >
+            {/* horizontal */}
+            <div className="absolute -left-4 right-4 h-[1px] bg-white/90 opacity-90" />
+            {/* vertical */}
+            <div className="absolute -top-4 bottom-4 w-[1px] bg-white/90 opacity-90" />
+            {/* center dot */}
+            <div className="absolute -translate-x-1/2 -translate-y-1/2 left-1/2 top-1/2 w-1.5 h-1.5 rounded-full bg-white" />
+            </div>
+        );
+        }
+
+    function drawCanvas(inHit = false, cur = null) {
         const c = canvasRef.current;
         if (!c) return;
         const ctx = c.getContext("2d");
@@ -94,14 +111,15 @@ const DOT_STYLES = {
         const { width, height } = parent.getBoundingClientRect();
         c.width = Math.max(1, Math.floor(width));
         c.height = Math.max(1, Math.floor(height));
-        drawCanvas(inside);
+        drawCanvas(inside, cursor);
         });
         ro.observe(parent);
         return () => ro.disconnect();
     }, []);
 
     // redraw when inside changes
-    useEffect(() => { drawCanvas(inside); }, [inside]);
+    useEffect(() => { drawCanvas(inside, cursor); },
+        [inside, cursor?.x, cursor?.y, cursor?.active]);
 
     // attach same stream as main preview
     useEffect(() => {
@@ -147,7 +165,7 @@ const DOT_STYLES = {
     return (
         <>
         <p className="text-sm opacity-90">
-            Move the aim onto the highlighted region and make an <strong>open hand</strong> to place your pin.
+            Move the aim onto the <span className="font-bold text-red-500">red cirlce 🔴</span> and make an <span className="font-bold text-emerald-400">open hand 🖐️</span> to place your pin.
         </p>
 
         <div className="mt-3 relative">
@@ -155,6 +173,7 @@ const DOT_STYLES = {
             {/* LEFT — Canvas „map“ */}
             <div className="relative rounded-md border border-white/10 bg-[#19191990] overflow-hidden">
                 <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+                {cursor?.active && <Crosshair x={cursor.x} y={cursor.y} />}
             </div>
 
             {/* RIGHT — Live preview with dot + success flash */}
@@ -185,7 +204,7 @@ const DOT_STYLES = {
                 {successFlash && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div className="rounded-full bg-black/40 ring-2 ring-emerald-400/50 px-3 py-1 text-sm
-                                    animate-[gg-pop_650ms_cubic-bezier(0.2,0.9,0.2,1)]">
+                                    animate-[gg-pop_1000ms_cubic-bezier(0.2,0.9,0.2,1)]">
                     ✅ Nice!
                     </div>
                 </div>

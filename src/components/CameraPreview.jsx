@@ -11,6 +11,9 @@ import { startCV, stopCV, setCVMirrorX, subscribeCV } from "../services/cv/manag
 // Gestures
 import { useGesture } from "../services/cv/useGesture";
 
+// HeroUI
+import { Button } from "@heroui/react";
+
 // DOT_COLORS
 const DOT_STYLES = {
   cyan:    "bg-cyan-400/80 ring-cyan-300",
@@ -85,6 +88,64 @@ export default function CameraPreview({
   // GESTURES
   const pinch = useGesture("pinch") || { active: false, strength: 0, norm: 1 };
   const cursor = useGesture("cursor");
+  const openHand = useGesture("openHand");
+  const perf = useGesture("perf");
+
+  // mirror latest gesture payloads into refs
+  const perfRef = useRef(null);
+  const cursorRef = useRef(null);
+  const openHandRef = useRef(null);
+  useEffect(() => { perfRef.current = perf; }, [perf]);
+  useEffect(() => { cursorRef.current = cursor; }, [cursor]);
+  useEffect(() => { openHandRef.current = openHand; }, [openHand]);
+
+const statsRef = useRef({ lastTs: 0, lastX: null, lastY: null, v: 0, deltas: [], dwellStart: null });
+const [overlay, setOverlay] = useState({ fps: 0, detectMs: 0, speed: 0, jitter: 0, dwellMs: 0 });
+
+useEffect(() => {
+  const id = setInterval(() => {
+    const now = performance.now();
+    const dt = (now - (statsRef.current.lastTs || now)) / 1000 || 0.016;
+
+    const p = perfRef.current;
+    const c = cursorRef.current;
+    const o = openHandRef.current;
+
+    // Perf
+    const fps = p?.fps ?? 0;
+    const detectMs = p?.detectMs ?? 0;
+
+    // Cursor speed + jitter
+    let speed = statsRef.current.v;
+    let jitter = overlay.jitter;
+    if (c?.active && statsRef.current.lastX != null) {
+      const dx = c.x - statsRef.current.lastX;
+      const dy = c.y - statsRef.current.lastY;
+      speed = Math.hypot(dx, dy) / dt;
+
+      const d = Math.hypot(dx, dy);
+      const deltas = [...statsRef.current.deltas, d].slice(-30);
+      const mean = deltas.reduce((a,b)=>a+b,0)/(deltas.length||1);
+      jitter = Math.sqrt(deltas.reduce((s,v)=>s+(v-mean)**2,0)/(deltas.length||1));
+      statsRef.current.deltas = deltas;
+    }
+
+    // Open-hand dwell
+    if (o?.edge === "rise") statsRef.current.dwellStart = now;
+    if (o?.active === false) statsRef.current.dwellStart = null;
+    const dwellMs = statsRef.current.dwellStart ? (now - statsRef.current.dwellStart) : 0;
+
+    statsRef.current.lastTs = now;
+    statsRef.current.lastX  = c?.x ?? null;
+    statsRef.current.lastY  = c?.y ?? null;
+    statsRef.current.v      = speed;
+
+    // functional update so React always applies it
+    setOverlay(s => ({ ...s, fps, detectMs, speed, jitter, dwellMs }));
+  }, 120);
+
+  return () => clearInterval(id);
+}, []); // <-- no deps
 
 
 
@@ -174,7 +235,8 @@ export default function CameraPreview({
 
         {/* Overlay bottom-right */}
         <div className="absolute bottom-2 right-2 rounded bg-black/50 px-2 py-1 text-[10px] font-mono z-10"> {/* CHANGE THESE STATS TO GENERAL */}
-          pinch: {pinch.active ? "1" : "0"} · str: {pinch.strength.toFixed(2)} · n: {pinch.norm.toFixed(2)}
+          <div></div>
+          FPS {overlay.fps?.toFixed(0)} • detect {overlay.detectMs?.toFixed(1)}ms · speed {overlay.speed.toFixed(2)}
         </div>
 
       </div>
@@ -195,14 +257,17 @@ export default function CameraPreview({
 
       {/* Controls */}
       <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={toggleAll}
-                disabled={busy}
-                className="rounded-md border border-white/10 bg-white/10 hover:bg-white/15 disabled:opacity-60 px-3 py-1.5 text-sm"
-              >
-                {isOn ? "Stop" : "Start"}
-              </button>
+        <Button
+          onClick={toggleAll}
+          type="button"
+          isDisabled={busy}
+          radius="md"
+          size="sm"
+          color="primary"
+        >
+          {isOn ? "Stop" : "Start"}
+        </Button>
+
       </div>
     </div>
   );

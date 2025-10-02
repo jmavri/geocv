@@ -85,15 +85,18 @@ export default function InstructionModal({
         },
 
         {
-        title: "Aim and Set Pin",
+        title: "Let's go",
         body: (
-            <ul className="list-disc pl-5 space-y-1 text-sm opacity-90">
-            <li>Pro Land hast du <span className="font-semibold">60 Sekunden</span>.</li>
-            <li>Richtige Treffer erhöhen deinen Score & Streak.</li>
-            <li>Falsche Versuche kosten Zeit.</li>
-            </ul>
+            <div className="space-y-2 text-sm opacity-90">
+                <p>
+                Give it a whirl! You’ve got <span className="font-semibold">60 seconds</span> per country.
+                Hit the target to boost your score and keep your streak alive—misses shave time off the clock.
+                Feedback is super welcome. 🙌
+                </p>
+            </div>
         ),
         },
+
     ]), []);
 
     const isFirst = idx === 0;
@@ -165,7 +168,7 @@ export default function InstructionModal({
                         Next
                     </Button>
                     ) : (
-                    <Button color="success" radius="sm" size="sm" onPress={handleFinish}>
+                    <Button color="success" radius="sm" size="sm" onPress={handleFinish} className="text-white">
                         Let's Go
                     </Button>
                     )}
