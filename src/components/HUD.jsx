@@ -47,19 +47,6 @@ export default function HUD({ className = "" }) {
     const isIdleLike = phase === "idle" || phase === "gameover";
 
 
-    const handleStart = () => {
-        const { phase } = getState();
-        if (isIdleLike) {
-            const ok = startRound({ duration: TIMER.ROUND_SECONDS, mode: 'queue'});
-            if (!ok) {
-             // z.B. kleines Log/Toast – Daten noch nicht da
-            console.warn("World data not ready yet.");
-            }
-        } else if (isPaused) {
-            resume();
-        }
-        };
-
     const handlePrimary = () => {
         const gs = getState()
         const phase = gs.phase;

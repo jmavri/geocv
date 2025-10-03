@@ -9,9 +9,10 @@ import DebugPanel from './components/DebugPanel.jsx'
 import MapOverlay from './components/MapOverlay.jsx'
 import InstructionModal from './components/InstructionModal.jsx'
 import GameOverModal from './components/GameOverModal.jsx'
+import DebugBadge from './components/DebugBadge.jsx'
 
 // I: Game
-import { getState } from './game/state.js'
+import { getState, setMapName, clearQueue, resetCompleted } from './game/state.js'
 import { startLoop, stopLoop } from './game/loop.js'
 import { setWorldFeatures, handleGuess } from './game/logic.js'
 
@@ -24,7 +25,7 @@ import { findCountryAtLonLat } from './geo/hitTest.js'
 
 // I: Maps
 import { MAPSETS } from './constants/mapsets.js'
-import { setMapName } from './game/state.js'
+
 
 // I: Input
 import { enableKeyboard, disableKeyboard } from './input/keyboard.js'
@@ -97,7 +98,7 @@ function App() {
 
       const hit = findCountryAtLonLat(feats, lonlat);
       handleGuess(hit);
-      console.log(hit ? "Hit: " + (hit.properties?.name ?? hit.id) : "No country under crosshair");
+      //console.log(hit ? "Hit: " + (hit.properties?.name ?? hit.id) : "No country under crosshair");
     },
     });
     startDebugBridge();
@@ -154,6 +155,8 @@ function App() {
                 const next = MAPSETS.find((m) => m.id === id) || MAPSETS[0];
                 setMapset(next);
                 setMapName(next.label);
+                clearQueue();
+                resetCompleted();
               }}
               // Optik
               variant="bordered"
@@ -258,7 +261,11 @@ function App() {
         </a>
       </div>
     </footer>
+
+
       <GameOverModal />
+
+      <DebugBadge/>
 
     </div>
   </div>

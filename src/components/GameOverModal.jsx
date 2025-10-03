@@ -57,11 +57,30 @@ export default function GameOverModal() {
         "Game over.";
 
 
-    
+    // UI CONDITIONALS
+    const dividerColor  = coverage >= 0.8 
+        ? "from-emerald-300 via-transparent to-emerald-300 opacity-45" 
+        :  coverage >= 0.5 
+        ? "from-amber-300 via-transparent to-amber-300 opacity-45"
+        : "from-rose-300 via-transparent to-rose-300 opacity-45";
+    const modalBorderColor =
+        coverage >= 0.8
+            ? "border-emerald-400"   // ✅ green for high accuracy
+            : coverage >= 0.5
+            ? "border-amber-200"   // ⚠️ yellow for medium
+            : "border-rose-400"
 
+    const progressCircleColor = 
+        coverage >= 0.8
+            ? "rgba(16,185,129,0.9)"
+            : coverage >= 0.5
+            ? "rgba(252,204,100,0.9)"
+            : "rgba(253,100,141,0.9)" 
+        
 
     return (
         <Modal 
+            key={snap.lastSession?.endedAtMs ?? Date.now()}
             isOpen={isOpen} 
             onClose={onClose} 
             backdrop="opaque"
@@ -71,7 +90,7 @@ export default function GameOverModal() {
             }}    
         >
         <ModalContent
-            className="bg-zinc-900/80 backdrop-blur-sm border border-white/10"
+            className={`bg-zinc-900/80 backdrop-blur-sm border border-opacity-10 border-emerald-400 ${modalBorderColor}`}
         >
             <ModalHeader><div className="text-center text-lg font-semibold mb-2">
                 {accuracy === 1 && coverage === 1
@@ -91,7 +110,7 @@ export default function GameOverModal() {
                 </div>
             </div>
 
-            <Divider className="my-4 h-px bg-gradient-to-r from-blue-300 via-transparent to-blue-300 opacity-45" />
+            <Divider className={`my-4 h-px bg-gradient-to-r ${dividerColor}`}/>
 
             <div className="flex items-center gap-3 justify-center flex flex-col">
                 <div>
@@ -114,7 +133,7 @@ export default function GameOverModal() {
                     />
                     <circle
                         cx="40" cy="40" r="36"
-                        stroke="rgba(16,185,129,0.9)" // emerald-500
+                        stroke={progressCircleColor} // emerald-500
                         strokeWidth="8"
                         strokeLinecap="round"
                         fill="none"
@@ -131,7 +150,7 @@ export default function GameOverModal() {
                 </p>
                 </div>
 
-                <Divider className="my-4 h-px bg-gradient-to-r from-blue-300 via-transparent to-blue-300 opacity-15" />
+                <Divider className={`my-4 h-px bg-gradient-to-r ${dividerColor}`}/>
                 
                 <p className="text-center text-sm mt-2 opacity-80">{reasonText}</p>
 

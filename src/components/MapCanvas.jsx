@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { subscribe, getState, setCanvasDims, setPan, setZoomFactor, setAim, getCompletedNames } from "../game/state.js";
 import { loadTopoFeatures } from "../geo/worldData.js";
-import { createProjection, drawCountries } from "../geo/map2d.js";
+import { createProjectionForMap, drawCountries } from "../geo/map2d.js";
 import { findCountryAtLonLat } from "../geo/hitTest.js";
 import { geoMercator } from "d3";
 
@@ -28,7 +28,7 @@ export default function MapCanvas({
     const baseProjRef = useRef(null);
     const [ready, setReady] = useState(false);
 
-    function fitBaselineProjection() {
+/*     function fitBaselineProjection() {
         const canvas = canvasRef.current;
         const features = featuresRef.current;
         if (!canvas || !features || !features.length) return;
@@ -40,7 +40,19 @@ export default function MapCanvas({
             { type: "FeatureCollection", features}
         );
         baseProjRef.current = proj;
+    } */
+
+    function fitBaselineProjection() {
+        const canvas = canvasRef.current;
+        const features = featuresRef.current;
+        if (!canvas || !features || !features.length) return;
+
+        const mapName = getState().round?.mapName || "World";
+        // pan=0, zoom=1 for the baseline; we apply live pan/zoom later
+        const proj = createProjectionForMap(canvas, features, mapName, { x: 0, y: 0 }, 1);
+        baseProjRef.current = proj;
     }
+
 
     function recomputeAndRefit({ resetView = false } = {}) {
         fitBaselineProjection();
@@ -53,7 +65,7 @@ export default function MapCanvas({
         redraw(getState());
     }
 
-    function makeEffectiveProjection(base, state) {
+/*     function makeEffectiveProjection(base, state) {
         if (!base) return null;
 
         // Create a new mercator and copy essential settings from the baseline.
@@ -77,7 +89,27 @@ export default function MapCanvas({
         p.translate([baseTranslate[0] + panX, baseTranslate[1] + panY]);
 
         return p;
+    } */
+
+    function makeEffectiveProjection(base, state) {
+        if (!base) return null;
+
+        // Copy the baseline projection, regardless of its type (Mercator, Albers, …)
+        const p = base.copy();
+
+        const baseScale = base.scale();
+        const baseTranslate = base.translate();
+
+        const zoomFactor = state?.zoom?.factor ?? 1;
+        const panX = state?.pan?.x ?? 0;
+        const panY = state?.pan?.y ?? 0;
+
+        p.scale(baseScale * zoomFactor);
+        p.translate([baseTranslate[0] + panX, baseTranslate[1] + panY]);
+
+        return p;
         }
+
 
     function effectiveProjection(state) {
         return makeEffectiveProjection(baseProjRef.current, state);
@@ -110,7 +142,6 @@ export default function MapCanvas({
     //     if (!wrapRef.current || !canvasRef.current) return;
     //     const wrap = wrapRef.current;
     //     const canvas = canvasRef.current;
-
     //     const measureAndDraw = () => {
     //     const cr = wrap.getBoundingClientRect();
     //     const newW = Math.max(1, Math.floor(cr.width));
@@ -225,13 +256,46 @@ export default function MapCanvas({
 
 
 
-    function redraw(state) {
+/*     function redraw(state) {
         const ctx = ctxRef.current;
         const features = featuresRef.current;
         if (!ctx || !features) return;
 
         const proj = effectiveProjection(state);
         if (!proj) return;
+
+        onProjectionChange?.(proj);
+
+        const cx = ctx.canvas.width / 2 + state.aim.x;
+        const cy = ctx.canvas.height / 2 + state.aim.y;
+        const lonlat = proj.invert([cx, cy]);
+        const hover = lonlat ? findCountryAtLonLat(features, lonlat) : null;
+
+        const completedNames = getState().completed || {};
+        const completedSet = new Set(Object.keys(completedNames));
+
+        // draw + crosshair
+        drawCountries(ctx, features, proj, {
+        crosshairPx: [cx, cy],
+        highlight: hover,
+        completedSet
+        });
+    } */
+
+
+        function redraw(state) {
+        const ctx = ctxRef.current;
+        const features = featuresRef.current;
+        if (!ctx || !features) return;
+
+        const mapName = (getState().round?.mapName) || "World";
+        const proj = createProjectionForMap(
+        ctx.canvas,
+        features,
+        mapName,
+        state?.pan || { x: 0, y: 0 },
+        state?.zoom?.factor || 1
+        );
 
         onProjectionChange?.(proj);
 

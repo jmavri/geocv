@@ -50,6 +50,10 @@ let state = initialState();
 let flashTimer = null;
 let lastFlashKind = null;
 let lastFlashTs = 0;
+let version = 0;
+
+// DEBUG FLAG
+export const  DEBUG = true;
 
 // GENERAL START
 
@@ -179,6 +183,14 @@ export function resetCompleted() {
 export function addCompleted(name) {
     if (!name) return;
     state.completed[name] = true;
+    // DEBUG
+    if (DEBUG) {
+        console.groupCollapsed("%c[completed]+", "color:#22c55e");
+        console.log("added:", name);
+        console.log("size:", Object.keys(state.completed).length);
+        console.groupEnd();
+    }
+    // DEBUG
     emit();
 }
 
@@ -261,16 +273,32 @@ export function setRoundMode(mode="endless") {
     emit();
 }
 
-export function setQueue(list) {
+export function setQueue(list, { mapName } = {}) {
     state.round.queue = Array.isArray(list) ? list : [];
     state.round.idx = 0;
     state.round.total = state.round.queue.length;
+    state.round.queueMapName = mapName || state.round.mapName || null;
+    // DEBUG
+    if (DEBUG) {
+        console.groupCollapsed("%c[queue:set]", "color:#a78bfa");
+        console.log("map:", state.round.queueMapName);
+        console.log("total:", state.round.total);
+        console.groupEnd();
+    }
+    // DEBUG
     emit();
 }
 
 export function advanceQueue() {
     if (state.round.idx + 1 < state.round.queue.length) {
         state.round.idx++;
+        // DEBUG
+        if (DEBUG) {
+        console.groupCollapsed("%c[queue:advance]", "color:#38bdf8");
+        console.log("before idx:", state.round.idx, "total:", state.round.total);
+        console.groupEnd();
+        }
+        // DEBUG
         emit();
         return true;
     }
@@ -278,6 +306,14 @@ export function advanceQueue() {
     state.phase = 'gameover';
     emit();
     return false;
+}
+
+export function clearQueue() {
+    state.round.queue = [];
+    state.round.idx = 0;
+    state.round.total = 0;
+    state.round.queueMapName = null;
+    emit();
 }
 
 export function getProgress() {
@@ -431,6 +467,24 @@ export function endGame(reason = "completed") {
     const completedCount = Object.keys(state.completed || {}).length;
     const queueTotal     = state.round?.total || 0;
     const coverage       = queueTotal > 0 ? completedCount / queueTotal : 0;
+
+    // DEBUG
+    if (DEBUG) {
+    const completedFromState = Object.keys(state.completed || {});
+    const guesses = Array.isArray(state.guesses) ? state.guesses : [];
+    // const completedFromGuesses = Array.from(new Set(
+    //     guesses.filter(g => g?.correct).map(g => canonName(g?.targetName || g?.pickedName)).filter(Boolean)
+    // ));
+    console.groupCollapsed("%c[endGame]", "color:#ef4444");
+    console.log("reason:", reason);
+    console.log("map:", state.round?.mapName, "queueMap:", state.round?.queueMapName);
+    console.log("queueTotal:", (state.round?.queue?.length ?? 0) || (state.round?.total ?? 0));
+    console.log("completed(state):", completedFromState.length, completedFromState.slice(0,5));
+    //console.log("completed(guesses):", completedFromGuesses.length, completedFromGuesses.slice(0,5));
+    console.log("idx:", state.round?.idx);
+    console.groupEnd();
+    }
+    // DEBUG
 
     // 4) Session summary object (for modal / history)
     const session = {

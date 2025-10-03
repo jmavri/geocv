@@ -9,6 +9,42 @@ export function createProjection(canvas, pan = { x: 0, y: 0 }, baseScale = MAP.B
     .scale(baseScale * zoomFactor);
 }
 
+
+export function createProjectionForMap(canvas, features, mapName, pan = { x: 0, y: 0 }, zoomFactor = 1) {
+  const { width, height } = canvas;
+  const fc = { type: "FeatureCollection", features: features || [] };
+  const pad = Math.round(Math.min(width, height) * 0.06);
+
+  // Choose projection
+  let proj;
+  if (mapName && /north\s*america/i.test(mapName)) {
+    // Conic projection that reduces Arctic inflation
+    proj = d3.geoAlbers().parallels([15, 65]).rotate([96, 0]).center([0, 35]);
+  } else {
+    // Default: Mercator (works for World & other continents)
+    proj = d3.geoMercator();
+  }
+
+  if (mapName && /asia/i.test(mapName)) {
+  // Asia: conic equal-area, rotated so 100°E is the central meridian
+  proj = d3.geoConicEqualArea()
+    .parallels([15, 45])    // tweak if you want; 10–40 or 15–50 also fine
+    .rotate([-100, 0])      // center longitudes near 100°E, moves antimeridian to Pacific
+    .center([0, 35]);       // latitude focus around 35°N
+}
+
+  // Fit the *current* feature set to the canvas
+  proj.fitExtent([[pad, pad], [width - pad, height - pad]], fc);
+
+  // Apply live pan/zoom on top of the fitted baseline
+  const t = proj.translate();
+  proj.translate([t[0] + (pan?.x || 0), t[1] + (pan?.y || 0)]);
+  proj.scale(proj.scale() * (zoomFactor || 1));
+
+  return proj;
+}
+
+
 /**
  * Draws the map with your original visual style.
  * Optional: pass completedSet (Set<string>) to tint already-solved countries.

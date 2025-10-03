@@ -1,6 +1,4 @@
 // src/game/logic.js
-// Ziel-Management, Rundenstart, Guess-Auswertung.
-
 import * as d3 from "d3"; // für geoArea
 import {
     getState,
@@ -22,6 +20,8 @@ import {
 } from "./state.js";
 import { TIMER, TARGETCFG } from "./config.js";
 import { preloadFlags } from "../flags/preload.js";
+
+import { DEBUG } from "./state.js";
 
 let FEATURES = [];
 
@@ -82,17 +82,22 @@ export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions, mode =
         
         const s0 = getState();
         s0.round.mapName = mapName ?? s0.round.mapName ?? "World";
-        
+
+        const currentMap = s0.round.mapName;
+        const needsNewQueue = !s0.round.queue.length || s0.round.queueMapName !== currentMap;
+
         const { round } = getState();
         if (!round.queue.length) {
-        const q = buildTargetQueue({ pickOptions, seed });
-        setQueue(q);
-        preloadFlags(q, 10);
+            if (needsNewQueue) {
+                const q = buildTargetQueue({ pickOptions, seed });       
+                setQueue(q, { mapName: currentMap });
+                preloadFlags(q, 10);
+            }
 
-        // ✅ set total queue length here
-        const s = getState();
-        s.round.total = q.length;
-        s.round.idx = 0;
+        // // ✅ set total queue length here
+        // const s = getState();
+        // s.round.total = q.length;
+        // s.round.idx = 0;
         }
 
         const target = getState().round.queue[getState().round.idx];
@@ -222,6 +227,14 @@ export function handleGuess(
     // Mark completed so it can’t be hit again
     addCompleted(String(targetName));
 
+    const nsAfter = getState();
+    const completedCountNow = Object.keys(nsAfter.completed || {}).length;
+    const queueTotalNow = nsAfter.round?.total || 0;
+    if (queueTotalNow > 0 && completedCountNow >= queueTotalNow) {
+        endGame("completed");
+        return true; // stop here; no repick
+    }
+
         if (repick) {
         if (s.round?.mode === "queue") {
             // advance to next in prebuilt queue
@@ -231,6 +244,8 @@ export function handleGuess(
             if (next) {
                 setTargetCountry(next);
                 setTimeLeft(DUR); // reset timer for next country
+            } else {
+                endGame("completed")
             }
             } else {
                 endGame("completed");
