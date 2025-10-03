@@ -2,6 +2,7 @@
 import * as d3 from "d3"; // für geoArea
 import {
     getState,
+    setState,
     setTargetCountry,
     start,
     addScore,
@@ -121,73 +122,79 @@ export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions, mode =
     return true;
 }
 
-
-
-/** Guess auswerten (hit vom Hit-Test) */
-/* export function handleGuess(
-    hit,
-    { wrongTimePenalty = 5, rightScore = 1, repick = true, pickOptions } = {}
-    ) {
-    console.count("handleGuess")
+export function finalizeGame(reason = "completed") {
     const s = getState();
-    if (s.phase !== "running" || !s.targetCountry) return;
+    if (s.phase === "gameover" || s.phase === "idle") return;
 
+    // Freeze timeLeft once (cheap + local)
+    if (s.phase === "running") {
+        const now = performance.now();
+        const dt = Math.max(0, ((now - (s.lastUpdateTs || now)) / 1000));
+        s.timeLeft = Math.max(0, (s.timeLeft || 0) - dt);
+        s.lastUpdateTs = now;
+    }
 
-    // HELPER
-    const targetName = (s.targetCountry.properties?.name ?? s.targetCountry.id ?? "").toString();
-    const pickedName = (hit?.properties?.name ?? hit?.id ?? "").toString();
+    const endedAtMs = Date.now();
+    const r = s.round || {};
+    const startedAtMs   = r.startedAtMs || endedAtMs;
+    const pausedAtMs    = r.pausedAtMs || null;
+    const pausedTotalMs = r.pausedTotalMs || 0;
+    const pausedNowMs   = pausedAtMs ? (endedAtMs - pausedAtMs) : 0;
+    const elapsedMs     = Math.max(0, endedAtMs - startedAtMs - pausedTotalMs - pausedNowMs);
 
-    const correct = !!hit && isSameCountry(hit, s.targetCountry);
+    const guesses = Array.isArray(s.guesses) ? s.guesses : [];
+    const total = guesses.length;
+    const correct = guesses.filter(g => g?.correct).length;
+    const accuracy = total ? correct / total : 0;
 
-    // Zeit, die bis zum Guess vergangen ist (fürs Log)
-    const DUR = s.round?.duration ?? 60;
-    const timeTaken = Math.max(0, DUR - Math.floor(s.timeLeft ?? 0));
+    let longestStreak = 0, cur = 0;
+    for (const g of guesses) { cur = g?.correct ? cur + 1 : 0; longestStreak = Math.max(longestStreak, cur); }
 
-    if (correct) {
-        flashFeedback("correct");
-        addScore(rightScore);
-        
-        recordGuess({ targetName, pickedName, correct: true, timedOut: false, timeTaken, });
+    const times = guesses.filter(g => g?.correct && Number.isFinite(g.timeTaken)).map(g => g.timeTaken);
+    const avgTimePerCorrect = times.length ? (times.reduce((a,b)=>a+b,0) / times.length) : 0;
 
+    const completedCount = Object.keys(s.completed || {}).length;
+    const queueTotal     = r.total || (r.queue?.length ?? 0) || 0;
+    const coverage       = queueTotal > 0 ? completedCount / queueTotal : 0;
 
-        // Nächstes Ziel + Timer neu setzen (1 Minute pro Land)
-        if (repick) {
-             // Queue mode: advance to next in the prebuilt list (no duplicates, progress++)
-            if (s.round?.mode === "queue") {
-                if (advanceQueue()) {
-                    const ns = getState();
-                        const next = ns.round.queue[ns.round.idx];
-                        if (next) {
-                            setTargetCountry(next);
-                            setTimeLeft(DUR);
-                            const ahead = ns.round.queue.slice(ns.round.idx + 1, ns.round.idx + 7);
-                            preloadFlags(ahead, 6);
-                        }
-                        } else {
-                        // queue finished — end the round (or keep last target; your call)
-                        // if you have an endRound() or setPhase('gameover'), call it here.
-                        }
-                } else {
-                // Endless mode: keep current behavior (random pick; duplicates allowed)
-                const next = pickTarget(pickOptions);
-                if (next) {
-                setTargetCountry(next);
-                setTimeLeft(DUR);
-                }
-            }
-            }
-            return true;
-        } else {
-            flashFeedback("wrong");
-            setStreak(0);
+    const session = {
+        reason,
+        mode: r.mode || "queue",
+        seed: r.seed ?? null,
+        mapName: r.mapName ?? "World",
+        startedAtMs,
+        endedAtMs,
+        elapsedMs,
+        score: s.score || 0,
+        stats: { correct, total, accuracy, longestStreak, avgTimePerCorrect, completedCount, queueTotal, coverage },
+        guesses,
+        targetAtEnd: s.targetCountry || null,
+    };
 
-            recordGuess({ targetName, pickedName, correct: false, timedOut: false, timeTaken });
-
-            setTimeLeft(Math.max(0, (s.timeLeft ?? 0) - wrongTimePenalty));
-            return false;
-        }
+    const history = Array.isArray(s.sessionHistory) ? s.sessionHistory : [];
+    setState({
+        lastSession: session,
+        sessionHistory: [session, ...history].slice(0, 20),
+        phase: "gameover",
+        round: { ...s.round, pausedAtMs: null },
+        timeLeft: s.timeLeft,
+        lastUpdateTs: s.lastUpdateTs,
+    });
 }
- */
+
+export function endGameNew(reason = "completed") {
+
+    const s0 = getState()
+
+    if (s0.phase === "gameover" || s0.phase === "idle") return;
+
+    if (s0.phase === "running") {
+        const now = performance.now();
+        const dt = Math.max(0, ((now - (s0.lastUpdateTs || now)) / 1000));
+        s0.timeLeft = Math.max(0, (s0.timeLeft || 0) - dt);
+        s0.lastUpdateTs = now;
+    }
+}
 
 export function handleGuess(
     hit,
@@ -231,7 +238,7 @@ export function handleGuess(
     const completedCountNow = Object.keys(nsAfter.completed || {}).length;
     const queueTotalNow = nsAfter.round?.total || 0;
     if (queueTotalNow > 0 && completedCountNow >= queueTotalNow) {
-        endGame("completed");
+        finalizeGame("completed");
         return true; // stop here; no repick
     }
 
@@ -245,10 +252,10 @@ export function handleGuess(
                 setTargetCountry(next);
                 setTimeLeft(DUR); // reset timer for next country
             } else {
-                endGame("completed")
+                finalizeGame("completed")
             }
             } else {
-                endGame("completed");
+                finalizeGame("completed");
             }
         } else {
             // endless mode: pick a fresh random target

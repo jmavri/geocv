@@ -42,7 +42,7 @@ export default function InstructionModal({
 
         // 2: CAMERA ACCESS
         {
-            title: "Allow Acces to Camera TEST",
+            title: "Allow Acces to Camera",
             body: (
                 <InstructionCameraStep
                     onReadyChange={setCanNext}

@@ -62,7 +62,7 @@ export default function InstructionAimStep({
     return (
         <>
         <p className="text-sm opacity-90">
-            Move your index finger in front of the camera to steer the on-screen aim.
+            Move your <span className="font-bold text-blue-600">index finger</span> ☝️ in front of the camera to steer the on-screen aim.
             The dot follows your finger: left/right pans horizontally, up/down pans vertically.
             No clicks needed—just gesture naturally.
         </p>

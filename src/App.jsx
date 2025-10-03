@@ -12,13 +12,14 @@ import GameOverModal from './components/GameOverModal.jsx'
 import DebugBadge from './components/DebugBadge.jsx'
 
 // I: Game
-import { getState, setMapName, clearQueue, resetCompleted } from './game/state.js'
+import { getState, setMapName, clearQueue, resetCompleted, subscribe } from './game/state.js'
 import { startLoop, stopLoop } from './game/loop.js'
-import { setWorldFeatures, handleGuess } from './game/logic.js'
+import { setWorldFeatures, handleGuess, finalizeGame } from './game/logic.js'
 
 // I: CV
 import { startDebugBridge, stopDebugBridge } from './services/cv/gestureBridge.debug.js'
 import { startMappingBridge, stopMappingBridge } from './services/cv/gestureBridge.mapping.js'
+import { startCvOrchestrator, stopCvOrchestrator } from './services/cv/orchestrator.js'
 
 // I: Geo
 import { findCountryAtLonLat } from './geo/hitTest.js'
@@ -26,6 +27,8 @@ import { findCountryAtLonLat } from './geo/hitTest.js'
 // I: Maps
 import { MAPSETS } from './constants/mapsets.js'
 
+// I: Camera
+import { wasCameraGrantedBefore } from './services/camera/manager.js'
 
 // I: Input
 import { enableKeyboard, disableKeyboard } from './input/keyboard.js'
@@ -46,6 +49,13 @@ import {Select, SelectSection, SelectItem} from "@heroui/select";
 /* const LogoPath = require('../public/logo.png') */
 
 function App() {
+
+  const [snap, setSnap] = useState(() => getState());
+  useEffect(() => subscribe(setSnap), [])
+
+  const firstVisit = getInstructionCompleted() !== true;
+  const camEver    = wasCameraGrantedBefore();
+
   const projectionRef = useRef(null);
   const featuresRef = useRef(null);
   const width = 900, height = 540;
@@ -114,6 +124,12 @@ function App() {
   useEffect(() => {
       if (mapset?.label) setMapName(mapset.label);
   }, [mapset?.label]);
+
+  useEffect(() => {    
+    if (snap.phase === "running" && snap.timeLeft === 0) {
+      finalizeGame("timeout");
+    }
+  }, [snap.phase, snap.timeLeft]);
 
   return (
     <>

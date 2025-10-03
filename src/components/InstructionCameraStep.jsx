@@ -1,7 +1,7 @@
 // src/components/instructions/InstructionCameraStep.jsx
 import { useEffect, useRef, useState } from "react";
 import { useCamera } from "../services/camera/useCamera";
-import { startCamera, stopCamera, attachToVideo } from "../services/camera/manager";
+import { startCamera, stopCamera, attachToVideo, wasCameraGrantedBefore } from "../services/camera/manager";
 
 import { VideoIcon } from "../assets/icons/icons";
 
@@ -18,8 +18,11 @@ export default function InstructionCameraStep({
 
     // globalen Stream an dieses Video hängen
     useEffect(() => {
-        attachToVideo(videoRef.current);
-    }, [stream]);
+        if (status === "granted" && stream) {
+            attachToVideo(videoRef.current);
+            onReadyChange?.(true);
+        }
+    }, [status, stream]);
 
     // Kamera ggf. beim Verlassen stoppen
     useEffect(() => {

@@ -163,6 +163,10 @@ export default function InstructionMoveIntoFormStep({
             </div>
             </div>
         </div>
+
+        <p className="mt-2 text-xs opacity-60">
+            Tip: Watch out to use keep only one hand in the video stream
+        </p>
         </>
     );
 }

@@ -10,7 +10,7 @@ import {
     reset,
     endGame
 } from "../game/state.js";
-import { startRound, getDisplayName, isWorldReady } from "../game/logic.js";
+import { startRound, getDisplayName, endGameNew, finalizeGame } from "../game/logic.js";
 import { TIMER } from "../game/config.js";
 import Flag from "./Flags.jsx";
 
@@ -80,7 +80,7 @@ export default function HUD({ className = "" }) {
     const handleEnd= () => {
         const { phase } = getState();
         if ( phase === "running" || phase === "paused") {
-            endGame?.("quit");
+            finalizeGame?.("quit");
         }
     }
 

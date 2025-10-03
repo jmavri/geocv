@@ -1,7 +1,7 @@
 // src/components/GameOverModal.jsx
 import { useEffect, useState } from "react";
-import { subscribe, getState, getElapsedSec, reset, start } from "../game/state.js";
-import { startRound } from "../game/logic.js";
+import { subscribe, getState, getElapsedSec, reset, end } from "../game/state.js";
+import { startRound, endGameNew } from "../game/logic.js";
 import { Button, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Divider } from "@heroui/react";
 import { TIMER } from "../game/config.js";
 
@@ -20,8 +20,7 @@ export default function GameOverModal() {
     const session = snap.lastSession || null;
 
     const onClose = () => {
-        // For the first pass, simply reset to idle.
-        reset({ duration: TIMER.ROUND_SECONDS });
+        end({ keepView: true })
     };
 
     const onRetry = () => {
@@ -37,7 +36,7 @@ export default function GameOverModal() {
     // Fallbacks if lastSession is not set for some reason
     const correct = session?.stats?.correct ?? (snap.stats?.correct ?? 0);
     const total   = session?.stats?.total   ?? (snap.stats?.total ?? 0);
-    const accuracy = session?.stats?.accuracy ?? (total ? correct / total : 0);
+    const accuracy = total > 0 ? correct / total : 0;
     const elapsed = session?.elapsedMs != null ? Math.floor(session.elapsedMs / 1000) : getElapsedSec();
     const mapName = session?.mapName ?? snap.round?.mapName ?? "World"
 
@@ -90,7 +89,7 @@ export default function GameOverModal() {
             }}    
         >
         <ModalContent
-            className={`bg-zinc-900/80 backdrop-blur-sm border border-opacity-10 border-emerald-400 ${modalBorderColor}`}
+            className={`bg-zinc-900/80 backdrop-blur-sm border border-opacity-10 ${modalBorderColor}`}
         >
             <ModalHeader><div className="text-center text-lg font-semibold mb-2">
                 {accuracy === 1 && coverage === 1

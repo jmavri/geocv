@@ -352,12 +352,9 @@ export function setTimeLeft(seconds) {
 export function tick(dt) {
     if (state.phase !== "running") return;
     state.timeLeft = Math.max(0, state.timeLeft - dt);
-    if (state.timeLeft === 0) {
-        state.phase = "gameover";
-        endGame("timeout");
-    }
     emit();
 }
+
 export function getElapsedMs(now = Datenow()) {
     const r = state.round || {};
     if (!r.startedAtMs) return 0;
@@ -422,6 +419,25 @@ export function reset({ duration = 60 } = {}) {
     t.round.pausedAtMs = null;
     t.round.pausedTotalMs = 0;
     state = t;
+    emit();
+}
+
+export function end({ keepView = true}) {
+    const { zoom, canvas, lastSession, sessionHistory, settings } = state;
+
+    // Hard reset
+    state = initialState();
+
+    if (keepView) {
+        state.zoom = zoom;
+        state.canvas = canvas;
+    }
+    state.lastSession = lastSession;
+    state.sessionHistory = sessionHistory;
+
+    if (settings) state.settings = settings;
+
+    state.phase = "idle";
     emit();
 }
 

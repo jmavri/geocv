@@ -1,6 +1,15 @@
 // src/services/camera/manager.js
 const listeners = new Set();
 
+const CAM_OK_KEY = "geocv:camGranted";
+
+export function wasCameraGrantedBefore() {
+    try { return localStorage.getItem(CAM_OK_KEY) === "true"; } catch { return false; }
+}
+function markCameraGranted() {
+    try { localStorage.setItem(CAM_OK_KEY, "true"); } catch {}
+}
+
 let state = {
     status: "idle",           // idle | prompt | granted | denied | error
     stream: null,             // MediaStream | null
@@ -52,6 +61,7 @@ export async function startCamera() {
         .then((stream) => {
         state.stream = stream;
         state.status = "granted";
+        markCameraGranted();
         emit();
         return stream;
         })

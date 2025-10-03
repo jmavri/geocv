@@ -115,7 +115,7 @@ export default function InstructionOpenHandStep({
         </div>
 
         <p className="mt-2 text-xs opacity-60">
-            Tip: hold your hand steady for a moment when opening it to avoid accidental triggers.
+            Tip: Hold your hand steady for a moment when opening it to avoid accidental triggers.
         </p>
         </>
     );
