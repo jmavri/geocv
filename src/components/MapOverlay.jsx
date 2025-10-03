@@ -13,6 +13,15 @@ export default function MapOverlay() {
     const total   = snap.stats?.total ?? 0;
     const streak  = snap.stats?.streak ?? 0;
 
+    const [progress, setProgress] = useState({ current: 0, total: 0 });
+
+    useEffect(() => {
+    return subscribe(() => {
+        const { round } = getState();
+        setProgress({ current: Math.min(round.idx + 1, round.total), total: round.total });
+    });
+    }, []);
+
     return (
         <div className="pointer-events-none absolute inset-0">
         {/* Progress-Bar oben */}
@@ -24,10 +33,18 @@ export default function MapOverlay() {
         </div>
 
         {/* Score-Badge links oben */}
-        <div className="absolute top-3 left-3 rounded-md bg-black/40 px-2 py-1 text-xs backdrop-blur-sm ring-1 ring-white/10">
+        <div className="absolute top-3 left-3 rounded-md bg-black/40 px-2 py-1 text-xs backdrop-blur-sm ring-white/10">
             <span className="font-medium">Score:</span> {correct} / {total}
             <span className="ml-2 opacity-80">Streak: {streak}</span>
+
         </div>
+
+            {progress.total > 0 && (
+            <div className="absolute bottom-2 left-2 text-[10px] bg-black/45 px-2 py-1 rounded">
+                {progress.current} / {progress.total}
+            </div>
+            )}
+        
         </div>
     );
 }

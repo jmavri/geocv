@@ -1,6 +1,6 @@
 // src/components/MapCanvas.jsx
 import { useEffect, useRef, useState } from "react";
-import { subscribe, getState, setCanvasDims, setPan, setZoomFactor, setAim } from "../game/state.js";
+import { subscribe, getState, setCanvasDims, setPan, setZoomFactor, setAim, getCompletedNames } from "../game/state.js";
 import { loadTopoFeatures } from "../geo/worldData.js";
 import { createProjection, drawCountries } from "../geo/map2d.js";
 import { findCountryAtLonLat } from "../geo/hitTest.js";
@@ -223,6 +223,8 @@ export default function MapCanvas({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ready]);
 
+
+
     function redraw(state) {
         const ctx = ctxRef.current;
         const features = featuresRef.current;
@@ -238,12 +240,18 @@ export default function MapCanvas({
         const lonlat = proj.invert([cx, cy]);
         const hover = lonlat ? findCountryAtLonLat(features, lonlat) : null;
 
+        const completedNames = getState().completed || {};
+        const completedSet = new Set(Object.keys(completedNames));
+
         // draw + crosshair
         drawCountries(ctx, features, proj, {
         crosshairPx: [cx, cy],
         highlight: hover,
+        completedSet
         });
     }
+
+
     return (
         <div ref={wrapRef} className={className}>
         <canvas

@@ -21,16 +21,6 @@ function formatTime(secFloat) {
     return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-function FlagPlaceholder ({ feature }) {
-    const label =
-        feature?.properties?.amd0_a3 ??
-        (feature?.properties?.name ?? feature?.id ?? "??").slice(0, 3).toUpperCase();
-        return (
-            <div className="w-full aspect-[4/3] rounded-lg border border-white/10 bg-gradient-to-br from-white/15 to-white/5 flex items-center justify-center">
-                <span className="text-xs tracking-widest opacity-80">{label}</span>
-            </div>
-        )
-}
 
 export default function HUD({ className = "" }) {
     const [snap, setSnap] = useState(getState());
@@ -53,10 +43,11 @@ export default function HUD({ className = "" }) {
     const isPaused = phase === "paused";
     const isIdleLike = phase === "idle" || phase === "gameover";
 
+
     const handleStart = () => {
         const { phase } = getState();
         if (isIdleLike) {
-            const ok = startRound({ duration: TIMER.ROUND_SECONDS });
+            const ok = startRound({ duration: TIMER.ROUND_SECONDS, mode: 'queue'});
             if (!ok) {
              // z.B. kleines Log/Toast – Daten noch nicht da
             console.warn("World data not ready yet.");

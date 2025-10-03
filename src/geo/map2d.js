@@ -1,3 +1,4 @@
+// src/geo/map2d.js
 import * as d3 from "d3";
 import { MAP } from "../game/config";
 
@@ -8,41 +9,67 @@ export function createProjection(canvas, pan = { x: 0, y: 0 }, baseScale = MAP.B
     .scale(baseScale * zoomFactor);
 }
 
+/**
+ * Draws the map with your original visual style.
+ * Optional: pass completedSet (Set<string>) to tint already-solved countries.
+ */
 export function drawCountries(ctx, features, projection, opts = {}) {
-  const { crosshairPx, highlight } = opts;
+  const { crosshairPx, highlight, completedSet } = opts;
   const path = d3.geoPath(projection, ctx);
   const { width, height } = ctx.canvas;
 
   ctx.clearRect(0, 0, width, height);
 
-  // Basislayer
-  ctx.lineWidth = 0.5;
+  // — Base layer (exactly like before) —
+  ctx.lineWidth   = 0.5;
   ctx.strokeStyle = "rgba(255,255,255,0.25)";
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
-  for (const f of features) {
-    if (highlight && f === highlight) continue; // später separat
+  ctx.fillStyle   = "rgba(255,255,255,0.06)";
+  for (const feat of features) {
+    if (highlight && feat === highlight) continue; // draw later
     ctx.beginPath();
-    path(f);
+    path(feat);
     ctx.fill();
     ctx.stroke();
   }
 
-  // Highlight-Land (unter Aim)
+  // — Completed overlay (only once; very light tint) —
+  if (completedSet && completedSet.size) {
+    ctx.lineWidth   = 0.5;
+    ctx.strokeStyle = "rgba(52,211,153,0.90)"; // emerald-ish
+    ctx.fillStyle   = "rgba(16,185,129,0.35)";
+    for (const feat of features) {
+      if (highlight && feat === highlight) continue;
+      const name = feat?.properties?.name;
+      if (!name || !completedSet.has(name)) continue;
+      ctx.beginPath();
+      path(feat);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // — Highlight (under the aim) — same as before
   if (highlight) {
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(59,130,246,0.85)";   // tailwind blue-500
-    ctx.fillStyle = "rgba(59,130,246,0.25)";
+    const isDone = completedSet && completedSet.has(highlight?.properties?.name);
+    ctx.lineWidth   = 1;
+    if (isDone) {
+      ctx.strokeStyle = "rgba(52,211,153,0.95)";
+      ctx.fillStyle   = "rgba(16,185,129,0.35)";
+    } else {
+      ctx.strokeStyle = "rgba(59,130,246,0.85)"; // tailwind blue-500
+      ctx.fillStyle   = "rgba(59,130,246,0.25)";
+    }
+    
     ctx.beginPath();
     path(highlight);
     ctx.fill();
     ctx.stroke();
   }
 
-  // Aim/Reticle zeichnen
+  // — Crosshair — same as before
   const cx = crosshairPx?.[0] ?? width / 2;
   const cy = crosshairPx?.[1] ?? height / 2;
 
-  // äußere feine Linien
   ctx.strokeStyle = "rgba(255,255,255,0.6)";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -50,12 +77,10 @@ export function drawCountries(ctx, features, projection, opts = {}) {
   ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10);
   ctx.stroke();
 
-  // kreis
   ctx.beginPath();
   ctx.arc(cx, cy, 12, 0, Math.PI * 2);
   ctx.stroke();
 
-  // kleiner Punkt in der Mitte
   ctx.fillStyle = "rgba(255,255,255,0.9)";
   ctx.beginPath();
   ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);

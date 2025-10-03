@@ -8,10 +8,12 @@ const initialState = () => ({
     timeLeft: 60,
     stats: { correct: 0, total: 0, streak: 0 },
     guesses: [],
-    round: { duration: 60},
+    round: { duration: 60, mode: 'endless', queue: [], idx: 0, total: 0 },
 
     score: 0,
     targetCountry: null,
+
+    completed: {}, map : {},
 
     // Map-Movement
     pan: {x:0, y:0},
@@ -49,6 +51,8 @@ let flashTimer = null;
 let lastFlashKind = null;
 let lastFlashTs = 0;
 
+// GENERAL START
+
 function makeSnapshot() {
     return typeof structuredClone === "function"
     ? structuredClone(state)
@@ -66,6 +70,12 @@ export function subscribe(fn) {
     return () => listeners.delete(fn);
 }
 
+// GENERAL END
+
+
+
+// STATE HANDLING START
+
 export function getState() {
     return state;
 }
@@ -74,6 +84,9 @@ export function setState(partial) {
     state = { ...state, ...partial };
     emit();
 }
+
+// STATE HANDLING END
+
 
 // ----- Convenience Mutators -----
 export function setPhase(phase) {
@@ -86,7 +99,8 @@ export function setTargetCountry(feature) {
     emit();
 }
 
-// (Legacy) Pan
+// PAN START
+
 export function setPan(x, y) {
     state.pan.x = x;
     state.pan.y = y;
@@ -100,6 +114,21 @@ export function nudgePan(dx, dy) {
     emit();
 }
 
+function clampPanToBounds() {
+    const { width, height } = state.canvas || { width: 0, height: 0 };
+    const z = state.zoom?.factor ?? 1;
+
+    // Wie weit der Inhalt gegenüber der View „größer“ ist:
+    // Bei z=1 => 0 (kein Pan), bei z>1 => wächst linear.
+    const maxX = Math.max(0, Math.floor((width  * (z - 1)) / 2));
+    const maxY = Math.max(0, Math.floor((height * (z - 1)) / 2));
+
+    state.pan.x = Math.max(-maxX, Math.min(maxX, state.pan.x));
+    state.pan.y = Math.max(-maxY, Math.min(maxY, state.pan.y));
+}
+
+// PAN END
+
 // NEW: Canvas-Dimensionen (für Aim-Clamping)
 export function setCanvasDims(width, height) {
     state.canvas.width = width;
@@ -110,7 +139,8 @@ export function setCanvasDims(width, height) {
     emit();
 }
 
-// NEW: Aim setzen/verschieben + Clamp an die Canvas-Grenzen
+// AIM START
+
 export function setAim(x, y) {
     state.aim.x = x;
     state.aim.y = y;
@@ -132,20 +162,34 @@ function clampAimToCanvas() {
     state.aim.y = Math.max(-halfH, Math.min(halfH, state.aim.y));
 }
 
-function clampPanToBounds() {
-    const { width, height } = state.canvas || { width: 0, height: 0 };
-    const z = state.zoom?.factor ?? 1;
+// AIM END
 
-    // Wie weit der Inhalt gegenüber der View „größer“ ist:
-    // Bei z=1 => 0 (kein Pan), bei z>1 => wächst linear.
-    const maxX = Math.max(0, Math.floor((width  * (z - 1)) / 2));
-    const maxY = Math.max(0, Math.floor((height * (z - 1)) / 2));
+// COMPLETED START
 
-    state.pan.x = Math.max(-maxX, Math.min(maxX, state.pan.x));
-    state.pan.y = Math.max(-maxY, Math.min(maxY, state.pan.y));
+export function resetCompleted() {
+    state.completed = {};
+    emit();
 }
 
-// NEW: Zoom steuern (Faktor clampen)
+export function addCompleted(name) {
+    if (!name) return;
+    state.completed[name] = true;
+    emit();
+}
+
+export function isCompleted(name) {
+    return !!(name && state.completed[name]);
+}
+
+export function getCompletedNames() {
+    return Object.keys(state.completed);
+}
+
+// COMPLETED END
+
+
+// ZOOM START
+
 export function setZoomFactor(f) {
     const { min, max } = state.zoom;
     state.zoom.factor = Math.max(min, Math.min(max, f));
@@ -155,6 +199,10 @@ export function setZoomFactor(f) {
 export function zoomBy(delta) {
     setZoomFactor(state.zoom.factor + delta);
 }
+
+// ZOOM END
+
+// INPUT START
 
 export function setInput(partial = {}) {
     const vx = partial.vx ?? state.input.vx;
@@ -168,6 +216,8 @@ export function setInput(partial = {}) {
     state.input.precise = precise
     emit();
 }
+
+// INPUT END
 
 // Edge-Trigger
 export function consumePin() {
@@ -194,10 +244,43 @@ export function incStreak() {
     emit();
 }
 
+// ROUND INIT START
+
 export function setRoundDuration(sec=60){
     state.round.duration = Math.max(5, sec);
     emit();
 }
+
+export function setRoundMode(mode="endless") {
+    state.round.mode = mode; 
+    emit();
+}
+
+export function setQueue(list) {
+    state.round.queue = Array.isArray(list) ? list : [];
+    state.round.idx = 0;
+    state.round.total = state.round.queue.length;
+    emit();
+}
+
+export function advanceQueue() {
+    if (state.round.idx + 1 < state.round.queue.length) {
+        state.round.idx++;
+        emit();
+        return true;
+    }
+    // queue finished ⇒ end round (or loop; your choice)
+    state.phase = 'gameover';
+    emit();
+    return false;
+}
+
+export function getProgress() {
+    const { idx, total } = state.round;
+    return { current: Math.min(idx + 1, total), total };
+}
+
+// ROUND INIT END
 
 export function recordGuess({ targetName, pickedName, correct, timedOut=false, timeTaken=0 }){
     const entry = {
@@ -217,12 +300,14 @@ export function recordGuess({ targetName, pickedName, correct, timedOut=false, t
     emit();
 }
 
+// TIMER START
+
 export function setTimeLeft(seconds) {
     state.timeLeft = Math.max(0, seconds);
     emit();
 }
 
-// Timer-Tick [seconds]
+
 export function tick(dt) {
     if (state.phase !== "running") return;
     state.timeLeft = Math.max(0, state.timeLeft - dt);
@@ -231,6 +316,9 @@ export function tick(dt) {
     }
     emit();
 }
+
+// TIMER END
+
 
 // ------ High-level helpers ------
 export function start({ duration = 60 } = {}) {
@@ -303,6 +391,8 @@ export function moveAimAndPan(dx, dy, edge = INPUT.EDGE_MARGIN_PX) {
 }
 
 
+// FEEDBACK START
+
 export function flashFeedback(kind, durationMs = 2000) {
     // optional: Doppel-Trigger innerhalb von 150ms ignorieren
     const now = performance.now();
@@ -316,14 +406,14 @@ export function flashFeedback(kind, durationMs = 2000) {
         clearTimeout(flashTimer);
         flashTimer = null;
     }
-
+    
     if (kind) {
         state.flash = kind;                 // 'correct' | 'wrong'
         state.flashSeq = (state.flashSeq || 0) + 1;  // << NEU: genau 1x je neuem Flash
         emit();
 
         flashTimer = setTimeout(() => {
-        state.flash = null;               // UI wieder ausblenden
+            state.flash = null;               // UI wieder ausblenden
         emit();
         flashTimer = null;
         }, durationMs);
@@ -334,8 +424,11 @@ export function flashFeedback(kind, durationMs = 2000) {
     }
 }
 
+// FEEDBACK END
 
-// CV live-werte halten
+
+// CV LIVE DATA START
+
 export function setCvPinch(partial = {}) {
     state.cv.pinch = { ...state.cv.pinch, ...partial };
     emit();
@@ -354,8 +447,11 @@ export function setCvFist(partial = {}) {
     emit();
 }
 
+// CV LIVE DATA START
 
-// Debug-Flash (kurz grün)
+
+// DEBUG PANEL START
+
 let dbgFlashTimer = null;
 export function flashDebug(kind = "ok", ms = 800) {
     state.debug.flash = kind; // "ok" | "bad" | null
@@ -368,7 +464,6 @@ export function flashDebug(kind = "ok", ms = 800) {
     }, ms);
 }
 
-// Debug-Feed (letzte N Ereignisse)
 export function pushDebugEvent(event = {}) {
     const entry = {
         id:
@@ -405,3 +500,5 @@ export function pushToast(event = {}, ttl = 1200) {
         }
     }, ttl);
 }
+
+// DEBUG PANEL END

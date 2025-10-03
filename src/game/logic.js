@@ -12,8 +12,15 @@ import {
     setTimeLeft,
     flashFeedback,
     recordGuess,
+    setQueue,
+    setRoundMode,
+    advanceQueue,
+    resetCompleted,
+    isCompleted,
+    addCompleted,
 } from "./state.js";
 import { TIMER, TARGETCFG } from "./config.js";
+import { preloadFlags } from "../flags/preload.js";
 
 let FEATURES = [];
 
@@ -53,7 +60,7 @@ export function pickTarget(pickOptions = {}) {
 }
 
 /** Runde starten: Ziel setzen + Timer starten */
-export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions } = {}) {
+/* export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions } = {}) {
 
     console.log("Starting Round...");
     
@@ -64,10 +71,35 @@ export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions } = {})
     setTargetCountry(target)
     start({ duration })
     return true;
+} */
+
+
+export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions, mode = 'endless', seed = null } = {}) {
+    if (mode === 'queue') {
+        setRoundMode('queue');
+        resetCompleted();
+        const { round } = getState();
+        if (!round.queue.length) {
+        const q = buildTargetQueue({ pickOptions, seed });
+        setQueue(q);
+        preloadFlags(q, 10);
+        }
+        const target = getState().round.queue[getState().round.idx];
+        if (!target) return false;
+        setTargetCountry(target);
+    } else {
+        resetCompleted();
+        const target = pickTarget(pickOptions);
+        if (!target) return false;
+        setTargetCountry(target);
+    }
+    start({ duration });
+    return true;
 }
 
+
 /** Guess auswerten (hit vom Hit-Test) */
-export function handleGuess(
+/* export function handleGuess(
     hit,
     { wrongTimePenalty = 5, rightScore = 1, repick = true, pickOptions } = {}
     ) {
@@ -75,9 +107,11 @@ export function handleGuess(
     const s = getState();
     if (s.phase !== "running" || !s.targetCountry) return;
 
-    // Helfer
+
+    // HELPER
     const targetName = (s.targetCountry.properties?.name ?? s.targetCountry.id ?? "").toString();
     const pickedName = (hit?.properties?.name ?? hit?.id ?? "").toString();
+
     const correct = !!hit && isSameCountry(hit, s.targetCountry);
 
     // Zeit, die bis zum Guess vergangen ist (fürs Log)
@@ -88,43 +122,127 @@ export function handleGuess(
         flashFeedback("correct");
         addScore(rightScore);
         
+        recordGuess({ targetName, pickedName, correct: true, timedOut: false, timeTaken, });
 
-        // History/Stats
-        recordGuess({
-        targetName,
-        pickedName,
-        correct: true,
-        timedOut: false,
-        timeTaken,
-        });
 
         // Nächstes Ziel + Timer neu setzen (1 Minute pro Land)
         if (repick) {
-        const next = pickTarget(pickOptions);
-        if (next) {
+             // Queue mode: advance to next in the prebuilt list (no duplicates, progress++)
+            if (s.round?.mode === "queue") {
+                if (advanceQueue()) {
+                    const ns = getState();
+                        const next = ns.round.queue[ns.round.idx];
+                        if (next) {
+                            setTargetCountry(next);
+                            setTimeLeft(DUR);
+                            const ahead = ns.round.queue.slice(ns.round.idx + 1, ns.round.idx + 7);
+                            preloadFlags(ahead, 6);
+                        }
+                        } else {
+                        // queue finished — end the round (or keep last target; your call)
+                        // if you have an endRound() or setPhase('gameover'), call it here.
+                        }
+                } else {
+                // Endless mode: keep current behavior (random pick; duplicates allowed)
+                const next = pickTarget(pickOptions);
+                if (next) {
+                setTargetCountry(next);
+                setTimeLeft(DUR);
+                }
+            }
+            }
+            return true;
+        } else {
+            flashFeedback("wrong");
+            setStreak(0);
+
+            recordGuess({ targetName, pickedName, correct: false, timedOut: false, timeTaken });
+
+            setTimeLeft(Math.max(0, (s.timeLeft ?? 0) - wrongTimePenalty));
+            return false;
+        }
+}
+ */
+
+export function handleGuess(
+    hit,
+    { rightScore = 1, repick = true, pickOptions } = {}
+    ) {
+    const s = getState();
+    if (s.phase !== "running" || !s.targetCountry) return false;
+
+    // Ignore if not clicking on a country feature
+    const pickedName = hit?.properties?.name ?? hit?.id;
+    if (!pickedName) return false;
+
+    const targetName = s.targetCountry.properties?.name ?? s.targetCountry.id;
+    const correct = isSameCountry(hit, s.targetCountry);
+
+    // No duplicates: ignore if this country is already completed
+    if (isCompleted(pickedName)) return false;
+
+    const DUR = s.round?.duration ?? 60;
+    const timeTaken = Math.max(0, DUR - Math.floor(s.timeLeft ?? 0));
+
+    if (correct) {
+    // Feedback + score
+    flashFeedback("correct");
+    addScore(rightScore);
+    setStreak((s.stats?.streak ?? 0) + 1);
+
+    // History
+    recordGuess({
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: true,
+        timedOut: false,
+        timeTaken,
+    });
+
+    // Mark completed so it can’t be hit again
+    addCompleted(String(targetName));
+
+        if (repick) {
+        if (s.round?.mode === "queue") {
+            // advance to next in prebuilt queue
+            if (advanceQueue()) {
+            const ns = getState();
+            const next = ns.round.queue[ns.round.idx];
+            if (next) {
+                setTargetCountry(next);
+                setTimeLeft(DUR); // reset timer for next country
+            }
+            } else {
+            // queue finished → state helper may set phase='gameover'
+            // nothing else to do here
+            }
+        } else {
+            // endless mode: pick a fresh random target
+            const next = pickTarget(pickOptions);
+            if (next) {
             setTargetCountry(next);
-            setTimeLeft(DUR); // Reset auf Rundendauer
+            setTimeLeft(DUR);
+            }
         }
         }
         return true;
-    } else {
-        flashFeedback("wrong");
-        setStreak(0);
+    }
 
-        // History/Stats
-        recordGuess({
-        targetName,
-        pickedName,
+  // Wrong guess (but still on a country):
+  // No time penalty; just reset streak and log the miss
+    flashFeedback("wrong");
+    setStreak(0);
+    recordGuess({
+        targetName: String(targetName),
+        pickedName: String(pickedName),
         correct: false,
         timedOut: false,
         timeTaken,
-        });
+    });
 
-        // Zeitstrafe (niemals < 0)
-        setTimeLeft(Math.max(0, (s.timeLeft ?? 0) - wrongTimePenalty));
-        return false;
-    }
+    return false;
 }
+
 
 
 /** Ländervergleich robust über id, fallback auf name */
@@ -154,4 +272,48 @@ export function skipTarget(pickOptions) {
 
 export function isWorldReady() {
     return FEATURES.length > 0;
+}
+
+function makeRng(seed) {
+    // small fast PRNG; if no seed, falls back to time-based variability
+    let t = (seed >>> 0) || (Date.now() & 0xffffffff);
+    return () => {
+        t += 0x6D2B79F5 | 0;
+        let r = Math.imul(t ^ (t >>> 15), 1 | t);
+        r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+}
+function shuffleInPlace(arr, rng = Math.random) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+/** Build a no-duplicate queue from current FEATURES (already filtered to map/continent) */
+export function buildTargetQueue({ pickOptions = {}, seed = null, sort = null } = {}) {
+    const cand = buildCandidates(pickOptions); // already filters tiny/Antarctica
+    // dedupe by name (or use feature.id if you prefer)
+    const byName = new Map();
+    for (const f of cand) {
+        const name = f?.properties?.name;
+        if (name && !byName.has(name)) byName.set(name, f);
+    }
+    let list = Array.from(byName.values());
+
+    if (sort === 'name') {
+        list.sort((a,b) => (a.properties.name || '').localeCompare(b.properties.name || ''));
+    } else if (sort === 'area-desc') {
+        // requires d3.geoArea; wrap in try/catch
+        list.sort((a,b) => {
+        try { return d3.geoArea(b) - d3.geoArea(a); } catch { return 0; }
+        });
+    } else {
+        // default: shuffle (seeded if provided)
+        const rng = seed != null ? makeRng(seed) : Math.random;
+        shuffleInPlace(list, rng);
+    }
+    return list;
 }
