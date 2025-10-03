@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
-import { getState, subscribe } from "../game/state.js";
+import { getState, subscribe, getElapsedSec } from "../game/state.js";
+
+import { StopwatchIcon } from "../assets/icons/icons.jsx";
+
+function fmt(sec) {
+    const s = Math.max(0, Math.floor(sec ?? 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
 
 export default function MapOverlay() {
     const [snap, setSnap] = useState(getState());
-
     useEffect(() => subscribe(setSnap), []);
 
     const dur = snap.round?.duration ?? 60;
@@ -13,13 +21,20 @@ export default function MapOverlay() {
     const total   = snap.stats?.total ?? 0;
     const streak  = snap.stats?.streak ?? 0;
 
-    const [progress, setProgress] = useState({ current: 0, total: 0 });
 
+    
+    const [progress, setProgress] = useState({ current: 0, total: 0 });
     useEffect(() => {
     return subscribe(() => {
         const { round } = getState();
         setProgress({ current: Math.min(round.idx + 1, round.total), total: round.total });
     });
+    }, []);
+
+    const [elapsed, setElapsed] = useState(getElapsedSec());
+    useEffect(() => {
+        const id = setInterval(() => setElapsed(getElapsedSec()), 250);
+        return () => clearInterval(id);
     }, []);
 
     return (
@@ -39,11 +54,18 @@ export default function MapOverlay() {
 
         </div>
 
-            {progress.total > 0 && (
-            <div className="absolute bottom-2 left-2 text-[10px] bg-black/45 px-2 py-1 rounded">
-                {progress.current} / {progress.total}
-            </div>
-            )}
+        {/* Stopwatch (top-right) */}
+        <div className="absolute top-3 right-3 rounded-md bg-black/40 px-2 py-1 text-xs backdrop-blur-sm ring-white/10 flex flex-row gap-2">
+            <StopwatchIcon className="w-4 h-4"/>
+            <span className="font-thin">{fmt(elapsed)}</span>
+        </div>
+
+        {/* Queue progress (bottom-left) */}
+        {progress.total > 0 && (
+        <div className="absolute bottom-2 left-2 text-[10px] bg-black/45 px-2 py-1 rounded">
+            {progress.current} / {progress.total}
+        </div>
+        )}
         
         </div>
     );

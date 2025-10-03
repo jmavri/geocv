@@ -18,6 +18,7 @@ import {
     resetCompleted,
     isCompleted,
     addCompleted,
+    endGame
 } from "./state.js";
 import { TIMER, TARGETCFG } from "./config.js";
 import { preloadFlags } from "../flags/preload.js";
@@ -74,28 +75,47 @@ export function pickTarget(pickOptions = {}) {
 } */
 
 
-export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions, mode = 'endless', seed = null } = {}) {
+export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions, mode = 'endless', seed = null, mapName } = {}) {
     if (mode === 'queue') {
         setRoundMode('queue');
         resetCompleted();
+        
+        const s0 = getState();
+        s0.round.mapName = mapName ?? s0.round.mapName ?? "World";
+        
         const { round } = getState();
         if (!round.queue.length) {
         const q = buildTargetQueue({ pickOptions, seed });
         setQueue(q);
         preloadFlags(q, 10);
+
+        // ✅ set total queue length here
+        const s = getState();
+        s.round.total = q.length;
+        s.round.idx = 0;
         }
+
         const target = getState().round.queue[getState().round.idx];
         if (!target) return false;
         setTargetCountry(target);
     } else {
         resetCompleted();
+        const s0 = getState();
+        s0.round.mapName = mapName ?? s0.round.mapName ?? "World";
         const target = pickTarget(pickOptions);
         if (!target) return false;
         setTargetCountry(target);
+
+        // endless mode doesn’t really have a fixed total
+        const s = getState();
+        s.round.total = 0;
+        s.round.idx = 0;
     }
+
     start({ duration });
     return true;
 }
+
 
 
 /** Guess auswerten (hit vom Hit-Test) */
@@ -189,7 +209,7 @@ export function handleGuess(
     flashFeedback("correct");
     addScore(rightScore);
     setStreak((s.stats?.streak ?? 0) + 1);
-
+    
     // History
     recordGuess({
         targetName: String(targetName),
@@ -213,8 +233,7 @@ export function handleGuess(
                 setTimeLeft(DUR); // reset timer for next country
             }
             } else {
-            // queue finished → state helper may set phase='gameover'
-            // nothing else to do here
+                endGame("completed");
             }
         } else {
             // endless mode: pick a fresh random target

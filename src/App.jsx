@@ -8,6 +8,7 @@ import MapPanel from './components/MapPanel.jsx'
 import DebugPanel from './components/DebugPanel.jsx'
 import MapOverlay from './components/MapOverlay.jsx'
 import InstructionModal from './components/InstructionModal.jsx'
+import GameOverModal from './components/GameOverModal.jsx'
 
 // I: Game
 import { getState } from './game/state.js'
@@ -23,6 +24,7 @@ import { findCountryAtLonLat } from './geo/hitTest.js'
 
 // I: Maps
 import { MAPSETS } from './constants/mapsets.js'
+import { setMapName } from './game/state.js'
 
 // I: Input
 import { enableKeyboard, disableKeyboard } from './input/keyboard.js'
@@ -108,6 +110,10 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+      if (mapset?.label) setMapName(mapset.label);
+  }, [mapset?.label]);
+
   return (
     <>
 {/* Container */}
@@ -140,22 +146,26 @@ function App() {
               items={MAPSETS}                    // erwartet: [{ id, label, url, objects }, ...]
               selectedKeys={[mapset.id]}         // kontrolliert
               disallowEmptySelection
+              label="Select a map🌍"
+              size='sm'
+              color="primary"
               onSelectionChange={(keys) => {
                 const id = Array.from(keys)[0];
                 const next = MAPSETS.find((m) => m.id === id) || MAPSETS[0];
                 setMapset(next);
+                setMapName(next.label);
               }}
               // Optik
               variant="bordered"
-              radius="sm"
+              radius="md"
               className="w-56"
               classNames={{
                 base: "text-white",
-                label: "text-white",
+                label: "text-white/60",
                 trigger:
                   "bg-black/30 border border-white/10 data-[hover=true]:bg-white/10 " +
                   "data-[focus=true]:ring-1 data-[focus=true]:ring-sky-400/40",
-                value: "!text-white",
+                value: "!text-white text-medium",
                 listbox: "text-white",
                 popoverContent: "bg-slate-900 border border-white/10",
               }}
@@ -248,7 +258,7 @@ function App() {
         </a>
       </div>
     </footer>
-
+      <GameOverModal />
 
     </div>
   </div>

@@ -8,10 +8,13 @@ import {
     pause,
     resume,
     reset,
+    endGame
 } from "../game/state.js";
 import { startRound, getDisplayName, isWorldReady } from "../game/logic.js";
 import { TIMER } from "../game/config.js";
 import Flag from "./Flags.jsx";
+
+import { Button } from "@heroui/react";
 
 
 function formatTime(secFloat) {
@@ -57,12 +60,42 @@ export default function HUD({ className = "" }) {
         }
         };
 
+    const handlePrimary = () => {
+        const gs = getState()
+        const phase = gs.phase;
+        //const { phase } = getState();
+        const mapName = gs.round?.mapName || mapset?.label || "World"
+        if ( phase === "idle" || phase === "gameover" ) {
+            const ok = startRound({ duration: TIMER.ROUND_SECONDS, mode: "queue", mapName })
+            if (!ok) console.warn("World data not ready yet.");
+            return;
+        }
+        if ( phase === "running" ) {
+            pause();
+            return;
+        }
+        if ( phase === "paused" ) {
+            resume();
+            return;
+        }
+    };
+
+    const primaryLabel =
+        isIdleLike ? "Start" : isRunning ? "Pause" : isPaused ? "Resume" : "Start";
+
 
     const handlePause = () => {
         if (isRunning) pause();
     };
 
     const handleReset = () => reset();
+
+    const handleEnd= () => {
+        const { phase } = getState();
+        if ( phase === "running" || phase === "paused") {
+            endGame?.("quit");
+        }
+    }
 
     const headline = isRunning ? getDisplayName(targetCountry) : "Start Game";
 
@@ -96,29 +129,29 @@ export default function HUD({ className = "" }) {
 
         {/* Controls */}
         <div className="mt-3 flex items-center justify-center gap-2">
-                <button
-                type="button"
-                onClick={handleStart}
-                className="rounded-md border border-1 border-white/10 hover:border-sky-900 bg-white/10 hover:bg-sky-600 px-3 py-1.5 text-sm disabled:opacity-50"
-                disabled={phase === "running"}
-                >
-                {isPaused ? "Resume" : "Start"}
-                </button>
-                <button
-                type="button"
-                onClick={handlePause}
-                className="rounded-md border border-1 border-white/10 hover:border-sky-900 bg-white/10 hover:bg-sky-600 px-3 py-1.5 text-sm disabled:opacity-50"
-                disabled={!isRunning}
-                >
-                Pause
-                </button>
-                <button
-                type="button"
-                onClick={handleReset}
-                className="rounded-md border border-1 border-white/10 hover:border-sky-900 bg-white/10 hover:bg-sky-600 px-3 py-1.5 text-sm disabled:opacity-50"
-                >
-                Reset
-                </button>
+            <Button
+            type="button"
+            onClick={handlePrimary}
+            size="sm"
+            radius="lg"
+            color="primary"
+            >
+            {primaryLabel}
+            </Button>
+
+            { !isIdleLike  && (
+
+            <Button
+            type="button"
+            onClick={handleEnd}
+            size="sm"
+            radius="lg"
+            color="danger"
+            variant="flat"
+            >
+            End
+            </Button>
+            )}
         </div>
 
         </section>

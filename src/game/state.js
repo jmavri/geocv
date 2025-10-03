@@ -8,7 +8,7 @@ const initialState = () => ({
     timeLeft: 60,
     stats: { correct: 0, total: 0, streak: 0 },
     guesses: [],
-    round: { duration: 60, mode: 'endless', queue: [], idx: 0, total: 0 },
+    round: { duration: 60, mode: 'endless', queue: [], idx: 0, total: 0, startedAtMs: null, pausedAtMs: null, pausedTotalMs: 0, mapName: null,},
 
     score: 0,
     targetCountry: null,
@@ -136,6 +136,11 @@ export function setCanvasDims(width, height) {
     // Aim sicherheitshalber einklemmen
     clampAimToCanvas();
     clampPanToBounds();
+    emit();
+}
+
+export function setMapName(name) {
+    state.round.mapName = name || null;
     emit();
 }
 
@@ -313,24 +318,43 @@ export function tick(dt) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     if (state.timeLeft === 0) {
         state.phase = "gameover";
+        endGame("timeout");
     }
     emit();
+}
+export function getElapsedMs(now = Datenow()) {
+    const r = state.round || {};
+    if (!r.startedAtMs) return 0;
+    const pausedNowMs = r.pausedAtMs ? ( now - r.pausedAtMs) : 0;
+    return Math.max(0, now - r.startedAtMs - (r.pausedTotalMs || 0) - pausedNowMs);
+}
+
+export function getElapsedSec(now = Date.now()) {
+    return Math.floor(getElapsedMs(now) / 1000);
 }
 
 // TIMER END
 
 
-// ------ High-level helpers ------
+// ------ High-level helpers  Start ------
+
 export function start({ duration = 60 } = {}) {
     state.phase = "running";
     state.timeLeft = duration;
     state.lastUpdateTs = performance.now();
+    state.round.startedAtMs = Date.now();
+    state.round.pausedAtMs = null;
+    state.round.pausedTotalMs = 0;
+    state.round.idx = 0;
+    state.completed = {};
     emit();
 }
 
 export function pause() {
     if (state.phase === "running") {
         state.phase = "paused";
+        // mark when we entered pause (for elapsed calculation)
+        if (!state.round.pausedAtMs) state.round.pausedAtMs = Date.now();
         emit();
     }
 }
@@ -338,6 +362,13 @@ export function pause() {
 export function resume() {
     if (state.phase === "paused") {
         state.phase = "running";
+
+        // add the time we spent paused
+        if (state.round.pausedAtMs) {
+        state.round.pausedTotalMs += Date.now() - state.round.pausedAtMs;
+        state.round.pausedAtMs = null;
+        }
+        // keep the countdown accurate from now on
         state.lastUpdateTs = performance.now();
         emit();
     }
@@ -350,9 +381,95 @@ export function reset({ duration = 60 } = {}) {
     t.targetCountry = state.targetCountry;
     t.zoom = state.zoom;
     t.canvas = state.canvas;
+    // clear stopwatch ledger
+    t.round.startedAtMs = null;
+    t.round.pausedAtMs = null;
+    t.round.pausedTotalMs = 0;
     state = t;
     emit();
 }
+
+export function endGame(reason = "completed") {
+    // if already ended/idle, ignore
+    if (state.phase === "gameover" || state.phase === "idle") return;
+
+    // 1) Freeze the per-country countdown (so UI shows an accurate final value)
+    if (state.phase === "running") {
+        const now = performance.now();
+        const dt = Math.max(0, ((now - (state.lastUpdateTs || now)) / 1000));
+        state.timeLeft = Math.max(0, (state.timeLeft || 0) - dt);
+        state.lastUpdateTs = now;
+    }
+
+    // 2) Stamp end time & compute elapsed (stopwatch)
+    const endedAtMs = Date.now();
+    const r = state.round || {};
+    const startedAtMs   = r.startedAtMs || endedAtMs;
+    const pausedAtMs    = r.pausedAtMs || null;
+    const pausedTotalMs = r.pausedTotalMs || 0;
+    const pausedNowMs   = pausedAtMs ? (endedAtMs - pausedAtMs) : 0;
+    const elapsedMs     = Math.max(0, endedAtMs - startedAtMs - pausedTotalMs - pausedNowMs);
+
+    // 3) Final stats
+    const correct = state.stats?.correct ?? 0;
+    const total   = state.stats?.total ?? 0;
+    const accuracy = total > 0 ? correct / total : 0;
+
+    // longest streak from guess timeline (contiguous corrects)
+    const guesses = Array.isArray(state.guesses) ? state.guesses : [];
+    let longestStreak = 0, cur = 0;
+    for (const g of guesses) {
+        if (g?.correct) { cur += 1; longestStreak = Math.max(longestStreak, cur); }
+        else { cur = 0; }
+    }
+
+    // average time per correct (from your recordGuess timeTaken field)
+    const times = guesses.filter(g => g?.correct && Number.isFinite(g.timeTaken)).map(g => g.timeTaken);
+    const avgTimePerCorrect = times.length ? (times.reduce((a,b)=>a+b,0) / times.length) : 0;
+
+    // coverage (queue mode)
+    const completedCount = Object.keys(state.completed || {}).length;
+    const queueTotal     = state.round?.total || 0;
+    const coverage       = queueTotal > 0 ? completedCount / queueTotal : 0;
+
+    // 4) Session summary object (for modal / history)
+    const session = {
+        reason,                // "completed" | "timeout" | "quit" | "error"
+        mode: state.round?.mode || "queue",
+        seed: state.round?.seed ?? null,
+        mapName: state.round?.mapName ?? "World",
+        startedAtMs,
+        endedAtMs,
+        elapsedMs,
+        score: state.score || 0,
+        stats: {
+        correct, total, accuracy,
+        longestStreak,
+        avgTimePerCorrect,
+        completedCount, queueTotal, coverage,
+        },
+        // keep a lightweight copy of guesses for review (optional)
+        guesses,
+        // current map/context (optional hook points)
+        targetAtEnd: state.targetCountry || null,
+    };
+
+    // 5) Persist “last result” + rolling history (initialize on first use)
+    state.lastSession = session;
+    if (!Array.isArray(state.sessionHistory)) state.sessionHistory = [];
+    state.sessionHistory.unshift(session);
+    if (state.sessionHistory.length > 20) state.sessionHistory.length = 20;
+
+    // 6) Flip phase to gameover; stop accepting input
+    state.phase = "gameover";
+
+    // (optional) clear pause marker so future elapsed calc is stable
+    state.round.pausedAtMs = null;
+
+    emit();
+}
+
+// ------ High-level helpers  End ------
 
 export function moveAimAndPan(dx, dy, edge = INPUT.EDGE_MARGIN_PX) {
     const w = state.canvas.width || 0;
