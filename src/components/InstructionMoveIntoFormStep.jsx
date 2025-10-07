@@ -132,7 +132,7 @@ export default function InstructionMoveIntoFormStep({
     return (
         <>
         <p className="text-sm opacity-90">
-            Navigate the aim to the highlighted region. The left panel shows a simple “map”
+            Navigate the aim to the highlighted <span className="font-bold text-blue-500">regions</span>🔵. The left panel shows a simple “map”
             with a few <em>blobby</em> shapes; the right panel is your live preview with the tracking dot.
             When the dot is inside a shape, it tints.
         </p>
@@ -165,7 +165,7 @@ export default function InstructionMoveIntoFormStep({
         </div>
 
         <p className="mt-2 text-xs opacity-60">
-            Tip: Watch out to use keep only one hand in the video stream
+            Tip: Watch out to keep only one hand in the video stream
         </p>
         </>
     );

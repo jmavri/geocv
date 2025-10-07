@@ -10,7 +10,7 @@ export default function DebugBadge() {
     const completed = Object.keys(s.completed || {}).length;
 
     if ( DEBUG ) return (
-        <div className="fixed bottom-2 right-2 z-50 rounded bg-black/60 text-[10px] px-2 py-1 font-mono">
+        <div className="fixed bottom-2 right-2 z-50 rounded bg-emerald-500/50  text-[10px] px-2 py-1 text-white font-mono">
             <div>map: {s.round?.mapName || "-"}</div>
             <div>idx/total: {s.round?.idx ?? 0}/{qTotal}</div>
             <div>completed: {completed}</div>

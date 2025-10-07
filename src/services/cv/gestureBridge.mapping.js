@@ -2,6 +2,10 @@
 import { onGesture } from "./gestureBus";
 import { setInput, getState, pushToast } from "../../game/state.js";
 
+// DEBUG
+import { cvlog } from "../../utils/cvDebug.js";
+const log = cvlog('GEST');
+
 let unsubs = [];
 let enabled = true;
 
@@ -68,6 +72,7 @@ export function startMappingBridge() {
             vx = Math.max(-1, Math.min(1, vx));
             vy = Math.max(-1, Math.min(1, vy));
             setInput({ vx, vy });
+            log('cursor -> input',{ vx: +vx.toFixed(2), vy: +vy.toFixed(2) });
     }));
 
 

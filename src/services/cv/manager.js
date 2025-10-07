@@ -5,6 +5,11 @@ import { runDetectors } from "./detectors.js";
 import { emitGesture } from "./gestureBus.js";
 import { ENABLED_GESTURES } from "./gestures.config.js";
 
+// DEBUG
+import { cvlog } from "../../utils/cvDebug.js";
+const log = cvlog('CV'), vlog = cvlog('VID');
+
+
 const listeners = new Set();
 
 let state = {
@@ -45,6 +50,7 @@ export function setCVMirrorX(v) {
 function ensureHiddenVideo() {
     if (_video) return _video;
     const v = document.createElement("video");
+    vlog('ensureHiddenVideo() created');
     v.muted = true;
     v.playsInline = true;
     v.autoplay = true;
@@ -55,6 +61,17 @@ function ensureHiddenVideo() {
     _video = v;
     return v;
 }
+
+function waitForVideoReady(video, timeoutMs = 3000) {
+    vlog('waitForVideoReady()…', { rs: video.readyState });
+    return new Promise((res, rej) => {
+      if (video.readyState >= 2 && video.videoWidth) return res();
+      const on = () => { video.removeEventListener('loadeddata', on); video.removeEventListener('playing', on); vlog('first frame ✓', { w: video.videoWidth, h: video.videoHeight }); res(); };
+      const to = setTimeout(() => { vlog('first frame ✗ timeout'); rej(new Error('video not ready')); }, timeoutMs);
+      video.addEventListener('loadeddata', on, { once:true });
+      video.addEventListener('playing', on, { once:true });
+    });
+  }
 
 export async function startCV() {
     if (_startPromise) return _startPromise;
@@ -105,6 +122,8 @@ export async function startCV() {
     return _startPromise;
 }
 
+
+
 export function stopCV() {
     try { _controller?.stop(); } catch {}
     if (_video) {
@@ -113,3 +132,11 @@ export function stopCV() {
     }
     state.status = "off"; state.error = null; emit();
 }
+
+
+/* export function stopCV() {
+    log('stopCV()');
+    try { _controller?.stop(); } catch {}
+    state.status = 'off'; emit();
+    return true;
+} */

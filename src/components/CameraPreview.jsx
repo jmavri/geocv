@@ -14,6 +14,10 @@ import { useGesture } from "../services/cv/useGesture";
 // HeroUI
 import { Button } from "@heroui/react";
 
+// DEBUG
+import { cvlog } from "../utils/cvDebug.js";
+const log = cvlog('PREVIEW');
+
 // DOT_COLORS
 const DOT_STYLES = {
   cyan:    "bg-cyan-400/80 ring-cyan-300",
@@ -39,12 +43,13 @@ export default function CameraPreview({
   const [cvOn, setCvOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showCvLoader, setShowCvLoader] = useState(false);
+  const [cvAlive, setCvAlive] = useState(false);
 
   // --- Toggle: Start/Stop für Kamera + CV zusammen ---
-  const isCamOn = (status === "granted");
-  const isOn    = isCamOn && cvOn;
+  const isCamOn = status === "granted";
+  const isOn = isCamOn && cvAlive;
 
-  const toggleAll = async () => {
+/*   const toggleAll = async () => {
     if (busy) return;
     setBusy(true);
     try {
@@ -64,10 +69,46 @@ export default function CameraPreview({
     } finally {
       setBusy(false);
     }
+  }; */
+
+  const toggleAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (isOn) {
+        stopCV();
+        await Promise.resolve(stopCamera());
+      } else {
+        if (!isCamOn) await Promise.resolve(startCamera());
+        if (!cvAlive) await startCV();
+      }
+    } catch (e) {
+      console.error("Toggle failed:", e);
+    } finally {
+      setBusy(false);
+    }
   };
+  
+
+/*   const toggleAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      log('toggle', { isOn, camStatus: status, cvStatus });
+      if (isOn) await stopCvOrchestrator();
+      else      await startCvOrchestrator();
+    } catch (e) {
+      log('toggle ✗', e);
+    } finally {
+      setBusy(false);
+    }
+  }; */
 
   useEffect(() => {
-    const unsub = subscribeCV((s) => setCvStatus(s.status));
+    const unsub = subscribeCV((s) => {
+      log('cv status ->', s.status);
+      setCvStatus(s.status)
+    });
     // fürs Front-Cam-UI: Spiegeln in der CV-Logik (overlay bleibt ungespiegelt)
     setCVMirrorX(true);
     return () => unsub();
@@ -86,12 +127,13 @@ export default function CameraPreview({
     return () => stopCamera();
   }, [autoStart]);
 
+  
   // GESTURES
   const pinch = useGesture("pinch") || { active: false, strength: 0, norm: 1 };
   const cursor = useGesture("cursor");
   const openHand = useGesture("openHand");
   const perf = useGesture("perf");
-
+  
   // mirror latest gesture payloads into refs
   const perfRef = useRef(null);
   const cursorRef = useRef(null);
@@ -99,9 +141,25 @@ export default function CameraPreview({
   useEffect(() => { perfRef.current = perf; }, [perf]);
   useEffect(() => { cursorRef.current = cursor; }, [cursor]);
   useEffect(() => { openHandRef.current = openHand; }, [openHand]);
+  
+  const statsRef = useRef({ lastTs: 0, lastX: null, lastY: null, v: 0, deltas: [], dwellStart: null });
+  const [overlay, setOverlay] = useState({ fps: 0, detectMs: 0, speed: 0, jitter: 0, dwellMs: 0 });
 
-const statsRef = useRef({ lastTs: 0, lastX: null, lastY: null, v: 0, deltas: [], dwellStart: null });
-const [overlay, setOverlay] = useState({ fps: 0, detectMs: 0, speed: 0, jitter: 0, dwellMs: 0 });
+  useEffect(() => {
+    let offTimer;
+    const aliveNow = (cvStatus === "on") || (perf?.fps > 0) || Boolean(cursor?.active);
+    if (aliveNow) {
+      setCvAlive(true);
+      if (offTimer) clearTimeout(offTimer);
+    } else {
+      offTimer = setTimeout(() => setCvAlive(false), 600); // small hysteresis
+    }
+    return () => clearTimeout(offTimer);
+  }, [cvStatus, perf?.fps, cursor?.active]);
+  
+useEffect(() => {
+  if ((overlay.fps ?? 0) > 0) log('fps > 0 ✓', overlay.fps);
+}, [overlay.fps]);
 
 useEffect(() => {
   const id = setInterval(() => {
@@ -149,7 +207,7 @@ useEffect(() => {
 }, []); // <-- no deps
 
 
-  useEffect(() => {
+/*   useEffect(() => {
     if (cvStatus === "starting") {
       setShowCvLoader(true);
     } else if (cvStatus === "on" || cvStatus === "error" || cvStatus === "off") {
@@ -157,7 +215,12 @@ useEffect(() => {
       const t = setTimeout(() => setShowCvLoader(false), 200);
       return () => clearTimeout(t);
     }
-  }, [cvStatus]);
+  }, [cvStatus]); */
+
+  useEffect(() => {
+    setShowCvLoader(cvStatus === "starting" && !cvAlive);
+  }, [cvStatus, cvAlive]);
+  
 
 
 
@@ -224,7 +287,7 @@ useEffect(() => {
           )}
         </div>
 
-                 {/* Dot-Farbpicker (nicht gespiegelt) */}
+        {/* Dot-Farbpicker (nicht gespiegelt) */}
         <div className="absolute top-1.5 right-1.5 flex items-center gap-1 pointer-events-auto">
           <button
             type="button"

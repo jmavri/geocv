@@ -6,7 +6,6 @@ import {
     setTargetCountry,
     start,
     addScore,
-    incStreak,
     setStreak,
     setTimeLeft,
     flashFeedback,
@@ -17,18 +16,27 @@ import {
     resetCompleted,
     isCompleted,
     addCompleted,
-    endGame
+    endGame,
+    setCurrentFeatures,
+    markCompletedByKey,
+    setTarget,
+    setTargetAndIndex,
 } from "./state.js";
 import { TIMER, TARGETCFG } from "./config.js";
 import { preloadFlags } from "../flags/preload.js";
+import { featureKey } from "../geo/featureKey.js";
 
 import { DEBUG } from "./state.js";
+import { cvlog } from "../utils/cvDebug.js";
+const log = cvlog("LOGIC");
+const reclog = cvlog("RECGUESS");
 
 let FEATURES = [];
 
 /** Vom Map-Loader aufrufen, sobald Features da sind */
 export function setWorldFeatures(features) {
     FEATURES = Array.isArray(features) ? features : [];
+    setCurrentFeatures(FEATURES); 
 }
 
 /** Kandidatenliste bauen (Mini-Inseln raus, Antarktis raus) */
@@ -122,6 +130,7 @@ export function startRound({ duration = TIMER.ROUND_SECONDS, pickOptions, mode =
     return true;
 }
 
+
 export function finalizeGame(reason = "completed") {
     const s = getState();
     if (s.phase === "gameover" || s.phase === "idle") return;
@@ -141,7 +150,7 @@ export function finalizeGame(reason = "completed") {
     const pausedTotalMs = r.pausedTotalMs || 0;
     const pausedNowMs   = pausedAtMs ? (endedAtMs - pausedAtMs) : 0;
     const elapsedMs     = Math.max(0, endedAtMs - startedAtMs - pausedTotalMs - pausedNowMs);
-
+    
     const guesses = Array.isArray(s.guesses) ? s.guesses : [];
     const total = guesses.length;
     const correct = guesses.filter(g => g?.correct).length;
@@ -168,6 +177,7 @@ export function finalizeGame(reason = "completed") {
         score: s.score || 0,
         stats: { correct, total, accuracy, longestStreak, avgTimePerCorrect, completedCount, queueTotal, coverage },
         guesses,
+        completed: { ...(s.completed || {}) },
         targetAtEnd: s.targetCountry || null,
     };
 
@@ -196,7 +206,7 @@ export function endGameNew(reason = "completed") {
     }
 }
 
-export function handleGuess(
+/* export function handleGuess(
     hit,
     { rightScore = 1, repick = true, pickOptions } = {}
     ) {
@@ -221,7 +231,7 @@ export function handleGuess(
     flashFeedback("correct");
     addScore(rightScore);
     setStreak((s.stats?.streak ?? 0) + 1);
-    
+    markCompletedByKey(targetKey);
     // History
     recordGuess({
         targetName: String(targetName),
@@ -282,8 +292,389 @@ export function handleGuess(
     });
 
     return false;
+} */
+
+/** Guess auswerten (hit vom Hit-Test) */
+/* export function handleGuess(
+    hit,
+    { wrongTimePenalty = 5, rightScore = 1, repick = true, pickOptions } = {}
+    ) {
+    console.count("handleGuess")
+    const s = getState();
+    if (s.phase !== "running" || !s.targetCountry) return;
+
+
+    // HELPER
+    const targetName = (s.targetCountry.properties?.name ?? s.targetCountry.id ?? "").toString();
+    const pickedName = (hit?.properties?.name ?? hit?.id ?? "").toString();
+
+    const correct = !!hit && isSameCountry(hit, s.targetCountry);
+
+    // Zeit, die bis zum Guess vergangen ist (fürs Log)
+    const DUR = s.round?.duration ?? 60;
+    const timeTaken = Math.max(0, DUR - Math.floor(s.timeLeft ?? 0));
+
+    if (correct) {
+        flashFeedback("correct");
+        addScore(rightScore);
+        
+        recordGuess({ targetName, pickedName, correct: true, timedOut: false, timeTaken, });
+
+
+        // Nächstes Ziel + Timer neu setzen (1 Minute pro Land)
+        if (repick) {
+             // Queue mode: advance to next in the prebuilt list (no duplicates, progress++)
+            if (s.round?.mode === "queue") {
+                if (advanceQueue()) {
+                    const ns = getState();
+                        const next = ns.round.queue[ns.round.idx];
+                        if (next) {
+                            setTargetCountry(next);
+                            setTimeLeft(DUR);
+                            const ahead = ns.round.queue.slice(ns.round.idx + 1, ns.round.idx + 7);
+                            preloadFlags(ahead, 6);
+                        }
+                        } else {
+                        // queue finished — end the round (or keep last target; your call)
+                        // if you have an endRound() or setPhase('gameover'), call it here.
+                        }
+                } else {
+                // Endless mode: keep current behavior (random pick; duplicates allowed)
+                const next = pickTarget(pickOptions);
+                if (next) {
+                setTargetCountry(next);
+                setTimeLeft(DUR);
+                }
+            }
+            }
+            return true;
+        } else {
+            flashFeedback("wrong");
+            setStreak(0);
+
+            recordGuess({ targetName, pickedName, correct: false, timedOut: false, timeTaken });
+
+            setTimeLeft(Math.max(0, (s.timeLeft ?? 0) - wrongTimePenalty));
+            return false;
+        }
+}
+ */
+
+export function handleGuess(
+    hit,
+    { rightScore = 1, repick = true, pickOptions } = {}
+    ) {
+    
+    const s = getState();
+    if (s.phase !== "running" || !s.targetCountry) {
+        log("HG: Early return");
+        return false;
+    };
+
+    // Ignore if not clicking on a country feature
+    const pickedName = hit?.properties?.name ?? hit?.id;
+    if (!pickedName) {
+        log("🎯Empty hit:", {pickedName});
+        return false;
+    }
+
+    const targetName = s.targetCountry.properties?.name ?? s.targetCountry.id;
+    const correct = isSameCountry(hit, s.targetCountry);
+
+    const pickedKey = featureKey(hit);
+    const targetKey = featureKey(s.targetCountry);
+
+    // No duplicates: ignore if this country is already completed
+    if (isCompleted(pickedName)) {
+        log("⏫PickedName isCompleted already:", {pickedName});
+        return false;
+    }
+
+    const DUR = s.round?.duration ?? 60;
+    const timeTaken = Math.max(0, DUR - Math.floor(s.timeLeft ?? 0));
+
+    if (correct) {
+    // Feedback + score
+    flashFeedback("correct");
+    addScore(rightScore);
+    setStreak((s.stats?.streak ?? 0) + 1);
+    //markCompletedByKey(targetKey);
+    
+    // History
+    recordGuess({
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: true,
+        timedOut: false,
+        timeTaken,
+    });
+    reclog("RECORDING✅",{
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: true,
+        timedOut: false,
+        timeTaken,
+    });
+
+
+    log("✅Correct guess:", {pickedName});
+    // Mark completed so it can’t be hit again
+    addCompleted(String(targetName));
+
+    const nsAfter = getState();
+    const completedCountNow = Object.keys(nsAfter.completed || {}).length;
+    const queueTotalNow = nsAfter.round?.total || 0;
+    if (queueTotalNow > 0 && completedCountNow >= queueTotalNow) {
+        finalizeGame("completed");
+        return true; // stop here; no repick
+    }
+
+        if (repick) {
+        if (s.round?.mode === "queue") {
+            // advance to next in prebuilt queue
+            if (advanceQueue()) {
+            const ns = getState();
+            const next = ns.round.queue[ns.round.idx];
+            if (next) {
+                setTargetCountry(next);
+                setTimeLeft(DUR); // reset timer for next country
+            } else {
+                finalizeGame("completed")
+            }
+            } else {
+                finalizeGame("completed");
+            }
+        } else {
+            // endless mode: pick a fresh random target
+            const next = pickTarget(pickOptions);
+            if (next) {
+            setTargetCountry(next);
+            setTimeLeft(DUR);
+            }
+        }
+        }
+        return true;
+    }
+
+  // Wrong guess (but still on a country):
+  // No time penalty; just reset streak and log the miss
+    flashFeedback("wrong");
+    setStreak(0);
+    log("❌Wrong guess:", {pickedName});
+    log("❌Expected:", {targetName});
+    recordGuess({
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: false,
+        timedOut: false,
+        timeTaken,
+    });
+    reclog("RECORDING❌",{
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: false,
+        timedOut: false,
+        timeTaken,
+    });
+
+    return false;
 }
 
+/* export function handleGuess(
+    hit,
+    { rightScore = 1, repick = true, pickOptions } = {}
+  ) {
+    const s = getState();
+  
+    // Must be running and have an active target.
+    if (s.phase !== "running" || !s.targetCountry) return false;
+  
+    // Display names (for history/UI only).
+    const pickedName = hit?.properties?.name ?? hit?.id;
+    const targetName = s.targetCountry.properties?.name ?? s.targetCountry.id;
+    if (!pickedName) return false;
+  
+    // Canonical keys (for completion/duplicate filtering).
+    const pickedKey = featureKey(hit);
+    const targetKey = featureKey(s.targetCountry);
+    if (!pickedKey || !targetKey) return false;
+  
+    // Ignore taps on already-completed countries.
+    if (isCompleted(pickedKey)) return false;
+  
+    // Correctness + quick timing.
+    const correct = isSameCountry(hit, s.targetCountry);
+    const DUR = s.round?.duration ?? 60;
+    const timeTaken = Math.max(0, DUR - Math.floor(s.timeLeft ?? 0));
+  
+    // Ensure stats exists; bump totals.
+    s.stats = s.stats || { correct: 0, total: 0, streak: 0 };
+    s.stats.total = (s.stats.total || 0) + 1;
+  
+    if (!correct) {
+      // Wrong: reset streak, record, done.
+      setStreak(0);
+      recordGuess({
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: false,
+        timedOut: false,
+        timeTaken,
+      });
+      return false;
+    }
+  
+    // Correct:
+    addScore(rightScore);
+    setStreak((s.stats.streak || 0) + 1);
+    s.stats.correct = (s.stats.correct || 0) + 1;
+  
+    // Keep the old target so we can mark it AFTER we move to the next.
+    const prevTarget = s.targetCountry;
+  
+    // Record guess (before advancing).
+    recordGuess({
+      targetName: String(targetName),
+      pickedName: String(pickedName),
+      correct: true,
+      timedOut: false,
+      timeTaken,
+    });
+  
+    // Compute the next target (but DO NOT emit here).
+    const advanced = advanceAfterCorrect({ repick, pickOptions, treatAsCompletedKey: targetKey });
+  
+    // Now mark the previous target as completed.
+    // This emits once and includes the new target we set above.
+    addCompleted(prevTarget);
+  
+    // If there was nothing left to advance to, endGame already emitted.
+    return true;
+  } */
+  
+
+/* export function handleGuess(
+    hit,
+    { rightScore = 1, repick = true, pickOptions } = {}
+  ) {
+    const s = getState();
+    if (s.phase !== "running" || !s.targetCountry) return false;
+  
+    // Display names (for history/UI)
+    const pickedName = hit?.properties?.name ?? hit?.id;
+    const targetName = s.targetCountry.properties?.name ?? s.targetCountry.id;
+    if (!pickedName) return false;
+  
+    // Canonical keys for logic
+    const pickedKey = featureKey(hit);
+    const targetKey = featureKey(s.targetCountry);
+    if (!pickedKey || !targetKey) return false;
+  
+    // Ignore taps on already-completed
+    if (isCompleted(pickedKey)) return false;
+  
+    // Correctness + timing
+    const correct = isSameCountry(hit, s.targetCountry);
+    const DUR = s.round?.duration ?? 60;
+    const timeTaken = Math.max(0, DUR - Math.floor(s.timeLeft ?? 0));
+  
+    // Ensure stats exists
+    s.stats = s.stats || { correct: 0, total: 0, streak: 0 };
+    s.stats.total = (s.stats.total || 0) + 1;
+  
+    if (correct) {
+      // Score & streak
+      addScore(rightScore);
+      setStreak((s.stats.streak || 0) + 1);
+      s.stats.correct = (s.stats.correct || 0) + 1;
+  
+      // Mark completed (emits internally)
+      addCompleted(s.targetCountry);
+  
+      // History
+      recordGuess({
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: true,
+        timedOut: false,
+        timeTaken,
+      });
+  
+      // Advance
+      advanceAfterCorrect({ repick, pickOptions });
+      return true;
+    } else {
+      // Wrong guess
+      setStreak(0);
+      recordGuess({
+        targetName: String(targetName),
+        pickedName: String(pickedName),
+        correct: false,
+        timedOut: false,
+        timeTaken,
+      });
+      // No manual emit needed if your helpers emit; if they don't, you can add a tiny `touch()` in state.
+      return false;
+    }
+  } */
+      
+/**
+ * Advance to the next target.
+ * - In "queue" mode: move idx forward, skipping already-completed entries.
+ * - If queue is exhausted (or everything done): end the game with reason "completed".
+ * - In non-queue modes: optionally repick via your own strategy (when `repick` is true).
+ */
+function advanceAfterCorrect({ repick, pickOptions, treatAsCompletedKey }) {
+    const s = getState();
+    const mode = s.round?.mode ?? "queue";
+  
+    const queue = Array.isArray(s.round?.queue) ? s.round.queue : [];
+    const queueTotal = s.round?.total ?? queue.length;
+  
+    const isKeyCompleted = (key) =>
+      key &&
+      (s.completed?.[key] ||
+        (treatAsCompletedKey && key === treatAsCompletedKey));
+  
+    if (mode === "queue") {
+      if (queueTotal === 0) {
+        endGame("completed"); // emits
+        return false;
+      }
+  
+      let idx = Math.max(0, s.round?.idx ?? 0) + 1;
+      while (idx < queueTotal) {
+        const candidate = queue[idx];
+        const k = featureKey(candidate);
+        if (!isKeyCompleted(k)) {
+          s.round.idx = idx;
+          s.targetCountry = candidate; // no emit here
+          return true;
+        }
+        idx += 1;
+      }
+  
+      // Exhausted: all done.
+      endGame("completed"); // emits
+      return false;
+    }
+  
+    // Non-queue modes: repick from remaining pool.
+    if (repick) {
+      const poolSrc = s.round?.pool || queue;
+      const pool = (poolSrc || []).filter((f) => !isKeyCompleted(featureKey(f)));
+      if (!pool.length) {
+        endGame("completed"); // emits
+        return false;
+      }
+      const next = pool[Math.floor(Math.random() * pool.length)];
+      s.targetCountry = next; // no emit here
+      return true;
+    }
+  
+    // No repick requested.
+    return true;
+  }
 
 
 /** Ländervergleich robust über id, fallback auf name */

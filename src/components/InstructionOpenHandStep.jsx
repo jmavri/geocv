@@ -63,7 +63,7 @@ export default function InstructionOpenHandStep({
     return (
         <>
         <p className="text-sm opacity-90">
-            Perform an <strong>open hand</strong>🖐️ gesture to place a guess. The left panel shows the live
+            Perform an <span className="font-bold text-amber-400">open hand</span>🖐️ gesture to place a guess. The left panel shows the live
             debug feed; the right panel is your camera preview. When the gesture is detected,
             we’ll flash a visual cue and log an event.
         </p>
@@ -115,7 +115,7 @@ export default function InstructionOpenHandStep({
         </div>
 
         <p className="mt-2 text-xs opacity-60">
-            Tip: Hold your hand steady for a moment when opening it to avoid accidental triggers.
+            Tip: hold your hand steady for a moment when opening it to avoid accidental triggers.
         </p>
         </>
     );

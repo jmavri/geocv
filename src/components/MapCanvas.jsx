@@ -6,6 +6,10 @@ import { createProjectionForMap, drawCountries } from "../geo/map2d.js";
 import { findCountryAtLonLat } from "../geo/hitTest.js";
 import { geoMercator } from "d3";
 
+// DEBUG
+import { cvlog } from "../utils/cvDebug.js";
+const log = cvlog('MAPCANV')
+
 const DEFAULT_DS = {
     id: "world",
     url: "/data/world-110m.json",
@@ -47,8 +51,10 @@ export default function MapCanvas({
         const features = featuresRef.current;
         if (!canvas || !features || !features.length) return;
 
-        const mapName = getState().round?.mapName || "World";
+        const dsName  = dataSource?.label || dataSource?.id;
+        const mapName = getState().round?.mapName || dsName || "World";
         // pan=0, zoom=1 for the baseline; we apply live pan/zoom later
+        log("before createProjectionForMap →", mapName, "ds:", dataSource?.id, dataSource?.label);
         const proj = createProjectionForMap(canvas, features, mapName, { x: 0, y: 0 }, 1);
         baseProjRef.current = proj;
     }

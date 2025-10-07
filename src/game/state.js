@@ -1,5 +1,6 @@
 // src/game/state.js
 import { ZOOMCFG, FEEDBACK, INPUT } from "./config";
+import { featureKey } from "../geo/featureKey";
 
 const listeners = new Set();
 
@@ -12,8 +13,11 @@ const initialState = () => ({
 
     score: 0,
     targetCountry: null,
+    currentFeatures: [],
+    featureKeyByName: {},
 
-    completed: {}, map : {},
+    completed: {},
+    map : {},
 
     // Map-Movement
     pan: {x:0, y:0},
@@ -67,6 +71,7 @@ function emit() {
     const snap = makeSnapshot()
     for (const fn of listeners) fn(snap);
 }
+// l72: SMTH is causing an useEffect loop -> Maximum update depth exceeded
 
 export function subscribe(fn) {
     listeners.add(fn);
@@ -102,6 +107,48 @@ export function setTargetCountry(feature) {
     state.targetCountry = feature;
     emit();
 }
+
+export function setTargetAndIndex(candidate, idx) {
+    state.round = state.round || {};
+    state.round.idx = idx;
+    state.targetCountry = candidate || null;
+    emit(); // internal; not exported separately
+}
+  
+  export function setTarget(candidate) {
+    state.targetCountry = candidate || null;
+    emit();
+}
+
+export function setCurrentFeatures(input) {
+
+    const arr = Array.isArray(input) ? input : (input?.features ?? []);
+    const prev = state.currentFeatures || [];
+    
+    if (prev === arr) return;
+    if (prev.length === arr.length && prev.length > 0) return;
+    state.currentFeatures = arr;
+    state.featureKeyByName = buildNameIndex(arr);
+    emit();
+    }
+
+function buildNameIndex(features) {
+        const idx = {};
+        for (const f of (features || [])) {
+        const name = f?.properties?.name;
+        const key  = featureKey(f);
+        if (name && key) idx[String(name).toLowerCase()] = key;
+    }
+    return idx;
+}
+
+function toKey(input) {
+    if (!input) return "";
+    if (typeof input === "object") return featureKey(input);
+    // string: try name→key first; otherwise assume it’s already a key
+    const name = String(input).toLowerCase();
+    return state.featureKeyByName?.[name] || input;
+  }
 
 // PAN START
 
@@ -194,9 +241,19 @@ export function addCompleted(name) {
     emit();
 }
 
+/* export function addCompleted(input) {
+    const key = toKey(input);
+    return markCompletedByKey(key);
+} */
+
 export function isCompleted(name) {
     return !!(name && state.completed[name]);
 }
+
+/* export function isCompleted(input) {
+    const key = toKey(input);
+    return !!state.completed?.[key];
+} */
 
 export function getCompletedNames() {
     return Object.keys(state.completed);
@@ -341,6 +398,20 @@ export function recordGuess({ targetName, pickedName, correct, timedOut=false, t
     emit();
 }
 
+  
+  export function markCompletedByKey(key) {
+    if (!key) return false;
+    if (!state.completed) state.completed = {};
+    if (state.completed[key]) return false;
+    state.completed[key] = true;
+    emit();
+    return true;
+  }
+  
+  export function markCompletedFeature(feature) {
+    return markCompletedByKey(featureKey(feature));
+  }
+
 // TIMER START
 
 export function setTimeLeft(seconds) {
@@ -408,22 +479,30 @@ export function resume() {
 }
 
 export function reset({ duration = 60 } = {}) {
+    const prev = state;
     const t = initialState();
+    
     t.timeLeft = duration;
-    // Ziel behalten; Zoom & Canvas-Dims behalten; Aim zurück auf Mitte
-    t.targetCountry = state.targetCountry;
-    t.zoom = state.zoom;
-    t.canvas = state.canvas;
+    
+    // keep view
+    t.targetCountry = prev.targetCountry;
+    t.zoom = prev.zoom;
+    t.canvas = prev.canvas;
+    t.currentFeatures = state.currentFeatures;
+    
     // clear stopwatch ledger
     t.round.startedAtMs = null;
     t.round.pausedAtMs = null;
     t.round.pausedTotalMs = 0;
+    
+    t.round.mapName = prev.round?.mapName ?? prev.lastSession?.mapName ?? t.round.mapName;
+    
     state = t;
     emit();
 }
 
 export function end({ keepView = true}) {
-    const { zoom, canvas, lastSession, sessionHistory, settings } = state;
+    const { zoom, canvas, lastSession, sessionHistory, settings, round, currentFeatures } = state;
 
     // Hard reset
     state = initialState();
@@ -436,6 +515,9 @@ export function end({ keepView = true}) {
     state.sessionHistory = sessionHistory;
 
     if (settings) state.settings = settings;
+
+    state.currentFeatures = currentFeatures;
+    state.round.mapName = round?.mapName ?? lastSession?.mapName ?? state.round.mapName;
 
     state.phase = "idle";
     emit();
@@ -461,6 +543,8 @@ export function endGame(reason = "completed") {
     const pausedTotalMs = r.pausedTotalMs || 0;
     const pausedNowMs   = pausedAtMs ? (endedAtMs - pausedAtMs) : 0;
     const elapsedMs     = Math.max(0, endedAtMs - startedAtMs - pausedTotalMs - pausedNowMs);
+
+    // END TIMER HERE PLS
 
     // 3) Final stats
     const correct = state.stats?.correct ?? 0;

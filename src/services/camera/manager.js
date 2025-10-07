@@ -3,6 +3,10 @@ const listeners = new Set();
 
 const CAM_OK_KEY = "geocv:camGranted";
 
+// DEBUG
+import { cvlog } from "../../utils/cvDebug";
+const log = cvlog('CAM'), vlog = cvlog('VID');
+
 export function wasCameraGrantedBefore() {
     try { return localStorage.getItem(CAM_OK_KEY) === "true"; } catch { return false; }
 }
@@ -79,12 +83,36 @@ export async function startCamera() {
     return _startPromise;
 }
 
-export function stopCamera() {
+/* export async function startCamera() {
+    log('startCamera()');
+    // ... before getUserMedia
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        state.stream = stream;
+        state.status = 'granted'; emit();
+        log('getUserMedia ✓ stream tracks:', stream.getVideoTracks().map(t=>t.label));
+        return true;
+    } catch (e) {
+        state.status = (e?.name === 'NotAllowedError') ? 'denied' : 'error'; emit();
+        log('getUserMedia ✗', e);
+        throw e;
+    }
+    } */
+
+/* export function stopCamera() {
     _stopStream();
     state.status = "idle";
     state.error  = null;
     emit();
-}
+} */
+
+export function stopCamera() {
+    log('stopCamera()');
+    try { state.stream?.getTracks().forEach(t => t.stop()); } catch {}
+    state.stream = null;
+    state.status = 'idle'; emit();
+    return true;
+  }
 
 // Hilfsfunktion: Stream an <video> hängen (+ play versuchen)
 export async function attachToVideo(videoEl) {
@@ -95,3 +123,19 @@ export async function attachToVideo(videoEl) {
         try { await videoEl.play?.(); } catch {}
     }
 }
+
+/* export async function attachToVideo(videoEl) {
+    if (!videoEl) return;
+    vlog('attachToVideo()', { readyState: videoEl.readyState });
+    videoEl.srcObject = state.stream || null;
+    if (state.stream) {
+      videoEl.muted = true; videoEl.playsInline = true;
+      try { await videoEl.play?.(); } catch {}
+      const onReady = () => vlog('video ready ✓', { w: videoEl.videoWidth, h: videoEl.videoHeight, rs: videoEl.readyState });
+      if (videoEl.videoWidth > 0) onReady();
+      else {
+        videoEl.addEventListener('loadeddata', onReady, { once: true });
+        videoEl.addEventListener('playing', onReady, { once: true });
+      }
+    }
+  } */
