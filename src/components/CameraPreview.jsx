@@ -14,6 +14,9 @@ import { useGesture } from "../services/cv/useGesture";
 // HeroUI
 import { Button } from "@heroui/react";
 
+// Icons
+import { VideoIcon } from "../assets/icons/icons.jsx";
+
 // DEBUG
 import { cvlog } from "../utils/cvDebug.js";
 const log = cvlog('PREVIEW');
@@ -249,17 +252,26 @@ useEffect(() => {
     status === "denied"  ? "ring-2 ring-amber-500/50" :
     status === "error"   ? "ring-2 ring-rose-500/50" : "";
 
+  const statusClass =
+    status === "granted" ? "text-emerald-400"
+    : status === "idle"    ? "text-emerald-100"
+    : status === "prompt"  ? "text-white/70"
+    : status === "denied"  ? "text-amber-400"
+    : status === "error"   ? "text-rose-400"
+    : "text-white";
+
+
 
     const isCvOn = cvStatus === "on";
 
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
+    <div className={`grid grid-rows-[1fr_auto] gap-2 ${className}`}>
 
       {/* Video-Card */}
-      <div className={`relative rounded-md border border-white/10 bg-black/40 overflow-hidden ${ringClass}`}>
+      <div className={`relative h-full min-h-0 rounded-md border border-white/10 bg-black/40 overflow-hidden ${ringClass}`}>
         <video
           ref={videoRef}
-          className="block h-40 w-full object-cover -scale-x-100" /* Anzeige flippen */
+          className="block h-full w-full object-cover -scale-x-100" /* Anzeige flippen */
           muted
           playsInline
           autoPlay
@@ -278,7 +290,7 @@ useEffect(() => {
           </div>
 
         {/* Dot-Overlay (gespiegelt wie Video) */}
-        <div className="pointer-events-none absolute inset-0 ">
+        <div className="pointer-events-none absolute inset-0 z-20">
           {cursor?.active && (
             <div
               className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 shadow ${DOT_STYLES[dotColor]}`}
@@ -325,6 +337,18 @@ useEffect(() => {
           FPS {overlay.fps?.toFixed(0)} • detect {overlay.detectMs?.toFixed(1)}ms · speed {overlay.speed.toFixed(2)}
         </div>
 
+
+          {/* Top-left control (below dots) */}
+          <button
+            type="button"
+            onClick={toggleAll}
+            title={isOn ? "Stop camera" : "Start camera"}
+            aria-label={isOn ? "Stop camera" : "Start camera"}
+            className={`absolute top-1.5 left-1.5 z-10 rounded-md bg-black/40 ring-1 ring-white/10
+                        px-1.5 py-1 backdrop-blur-sm hover:bg-black/50 active:scale-[0.98]`}
+          >
+            <VideoIcon className={`h-4 w-4 ${statusClass}`} />
+          </button>
       </div>
         
       
@@ -341,8 +365,9 @@ useEffect(() => {
       </div>
 
 
+
       {/* Controls */}
-      <div className="flex justify-center">
+{/*       <div className="flex justify-center">
         <Button
           onClick={toggleAll}
           type="button"
@@ -353,8 +378,8 @@ useEffect(() => {
         >
           {isOn ? "Stop" : "Start"}
         </Button>
+      </div> */}
 
-      </div>
     </div>
   );
 }

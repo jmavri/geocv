@@ -90,32 +90,54 @@ export default function HUD({ className = "" }) {
     return (
         <section
         id="hud"
-        className={`rounded-xl border border-white/10 p-4 min-h-0 flex flex-col min-h-[280px] transition-colors duration-300 ${bgClass} ${className}`}
+        className={`relative rounded-xl border border-white/10 p-2 min-h-0 flex flex-col h-full transition-colors duration-300 ${bgClass} ${className}`}
+        // min-h-[280px] <=> h-full
         >
 
+        {/* Land / Start Game */}
+        <div className="mt-1 text-center">
+            <div className="text-[clamp(12px,1.4vw,18px)] font-semibold">{headline}</div>
+        </div>
 
-              {/* Land / Start Game */}
-            <div className="mt-2 text-center">
-                <div className="text-lg font-semibold">{headline}</div>
+        {/* Flag – only when running */}
+{/*         {isRunning && (
+        <div className="mt-2 flex justify-center border border-emerald-500 bg-white">
+            <div className="
+                h-[34%] sm:h-[38%] md:h-[45%] lg:h-[60%]
+                max-h-[200px] sm:max-h-[220px] lg:max-h-[300px]
+                w-auto max-w-full
+                rounded-md overflow-hidden transition-opacity duration-300
+            ">
+                <div className="relative w-full h-full">
+                    <Flag feature={targetCountry} />
+                </div>
             </div>
+        </div>
+        )} */}
 
-            {/* Flaggen-Platzhalter */}
-            {isRunning && (
-            <div className="mt-3 transition-opacity duration-300">
-                <Flag feature={targetCountry} />
+        {isRunning && (
+        <div className="mt-2 flex justify-center">
+            {/* Width controls size; height auto from image */}
+            <div 
+            className="rounded-md overflow-hidden transition-opacity duration-300
+                min-w-0
+                w-[75%] sm:w-[70%] md:w-[65%] lg:w-[60%] xl:w-[50%]
+                max-w-[380px]
+                max-h-[35vh]           /* cap by viewport height */
+                aspect-[3/2]
+            ">
+            <Flag feature={targetCountry} className="w-full h-auto" />
             </div>
-            )}
+        </div>
+        )}
 
-            {/* Timer */}
-            <div className="mt-3 text-center text-sm opacity-90">
-                Timer: <span className="font-semibold">{formatTime(timeLeft)}</span>
-            </div>
 
-            {/* Spacer → Buttons nach unten */}
-            <div className="flex-1" />
+
+        {/* Spacer → Buttons nach unten */}
+        {/* <div className="flex-1 min-h-0 border border-emerald-500" /> */}
 
         {/* Controls */}
-        <div className="mt-3 flex items-center justify-center gap-2">
+        <div className="mt-2 flex items-center justify-center gap-2 flex-none min-h-[40px]">
             <Button
             type="button"
             onClick={handlePrimary}
@@ -139,6 +161,12 @@ export default function HUD({ className = "" }) {
             End
             </Button>
             )}
+        </div>
+
+
+        {/* Timer */}
+        <div className="absolute top-2 left-2 text-[11px] opacity-80">
+            ⏱ {formatTime(timeLeft)}
         </div>
 
         </section>

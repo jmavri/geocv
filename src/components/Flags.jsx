@@ -9,14 +9,14 @@ export default function Flag({ feature, className = "" }) {
     const png = code ? `https://flagcdn.com/w80/${code}.png` : null;
 
     return (
-        <div className={`w-full aspect-[4/3] rounded-lg overflow-hidden bg-white/10 flex items-center justify-center ${className}`}>
+        <div className={`w-full h-auto rounded-lg overflow-hidden bg-white/10 flex items-center justify-center ${className}`}>
         {code ? (
             <img
             src={svg}
             alt={name ? `${name} flag` : "flag"}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover"
+            className="block w-full h-auto"
             onError={(e) => { if (e.currentTarget.src !== png) e.currentTarget.src = png; }}
             />
         ) : (

@@ -15,7 +15,8 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-html, body {
+html, body, #root {
+  height: 100dvh;
   margin: 0;
   background: oklch(12.9% 0.042 264.695);   /* gleiche Farbe wie deine App */
   color: #fff;

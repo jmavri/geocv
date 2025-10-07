@@ -53,7 +53,6 @@ function App() {
   const projectionRef = useRef(null);
   const featuresRef = useRef(null);
   const width = 900, height = 540;
-  
 
   
   // Auswahl persistieren
@@ -134,9 +133,10 @@ function App() {
 
 {/* Container */}
   <div className="h-full w-full overflow-hidden bg-slate-950 text-white">
-    <div className="h-full p-4 grid grid-cols-12 grid-rows-[auto,1fr,auto] gap-4 min-h-0 ">
+    <div className="h-full p-4 grid grid-cols-12 grid-rows-[auto,minmax(0,1fr),auto] gap-4 min-h-0 ">
+      { /* grid-rows-[auto,1fr,auto] <=> grid-rows-[auto,minmax(0,1fr),auto] */}
 
-
+      
 
       {showInstruction && (
         <InstructionModal
@@ -174,23 +174,31 @@ function App() {
         </MapPanel>
 
       {/* Sidebar (HUD + Camera) */}
-      <aside className="col-span-12 lg:col-span-3 grid grid-rows-[auto,auto,1fr] gap-4 h-full min-h-0">
+      <aside className="col-span-12 lg:col-span-3 grid grid-rows-[minmax(190px,300px)_minmax(160px,200px)_minmax(80px,1fr)] gap-4 h-[80dvh] min-h-0">
+      {/* // h-full <=> h-[80dvh] */}
+      {/* // grid-rows-[auto,auto,1fr] <=> grid-rows-[250px,180px,1fr] */}
 
-        <HUD className='shrink-0'/>
 
-        
+
+                    <HUD className='h-full'/>
+
+
+
           <CameraPreview
-            className=''
+            className='h-full min-h-0'
             onReady={(stream) => {}}
             onPermissionChange={(s) => {}}
             onError={(e) => console.error(e)}
           />
 
+
           <DebugPanel className="min-h-0"/>
+
         
       </aside>
 
-      <footer className="col-span-12 shrink-0 relative z-10
+      <footer 
+          className="col-span-12 shrink-0 relative z-10
           rounded-xl border border-white/10 bg-white/5
           px-2 py-1.5 text-center text-[11px] md:text-xs opacity-80">
         <div className="flex flex-wrap items-center justify-center gap-2">
