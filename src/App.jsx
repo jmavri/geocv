@@ -180,7 +180,7 @@ function App() {
 
 
 
-                    <HUD className='h-full'/>
+          <HUD className='h-full'/>
 
 
 

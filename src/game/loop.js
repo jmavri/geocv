@@ -11,9 +11,14 @@ import {
 
 import { INPUT } from "./config.js";
 
+import { getSettings, subscribe as onTuneChange } from "../tuning/settings.js";
+
 let rafId = null;
 let running = false;
 let lastT = 0;
+
+let TUNE = getSettings();
+onTuneChange((s) => { TUNE = s; });
 
 // Tuning
 let SPEED_AIM_PX_PER_FRAME = INPUT.AIM_SPEED_PX_PER_FRAME;
@@ -36,7 +41,7 @@ let onPinCallback = null;
 export function startLoop(opts = {}) {
     if (running) return;
     onPinCallback = opts.onPin || null;
-    if (typeof opts.speed === "number") SPEED_AIM_PX_PER_FRAME = opts.speed;
+    if (typeof opts.speed === "number") TUNE.AIM_SPEED_PX_PER_SEC = opts.speed;
 
     running = true;
     lastT = performance.now();
@@ -78,7 +83,7 @@ function step(now) {
         const dx = vx * speed * dt;
         const dy = vy * speed * dt;
         if (dx !== 0 || dy !== 0) {
-            moveAimAndPan(dx, dy, INPUT.EDGE_MARGIN_PX);
+            moveAimAndPan(dx, dy, EDGE_MARGIN);
         }
     }
 

@@ -96,10 +96,10 @@ const DOT_STYLES = {
         ctx.stroke();
         }
 
-        // hint text
+/*         // hint text
         ctx.fillStyle = "rgba(255,255,255,0.55)";
         ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-        ctx.fillText("Canvas map – target tints when the dot is inside", 10, h - 12);
+        ctx.fillText("Canvas map – target tints when the dot is inside", 10, h - 12); */
     }
 
     // keep canvas sized to container
@@ -174,6 +174,15 @@ const DOT_STYLES = {
             <div className="relative rounded-md border border-white/10 bg-[#19191990] overflow-hidden">
                 <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
                 {cursor?.active && <Crosshair x={cursor.x} y={cursor.y} />}
+                {/* success flash */}
+                {successFlash && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div className="rounded-full bg-black/40 ring-2 ring-emerald-400/50 px-3 py-1 text-sm
+                                    animate-[gg-pop_1000ms_cubic-bezier(0.2,0.9,0.2,1)] z-1000">
+                    ✅ Nice!
+                    </div>
+                </div>
+                )}
             </div>
 
             {/* RIGHT — Live preview with dot + success flash */}
@@ -197,7 +206,7 @@ const DOT_STYLES = {
 
                 {/* subtle hint on the right panel */}
                 <div className="absolute bottom-2 right-2 text-[10px] text-white bg-black p-2 rounded-full opacity-70">
-                Open hand → place pin
+                Open hand → place pin🎯
                 </div>
 
                 {/* success flash */}
@@ -209,6 +218,8 @@ const DOT_STYLES = {
                     </div>
                 </div>
                 )}
+
+
             </div>
             </div>
 

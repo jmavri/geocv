@@ -11,11 +11,11 @@ import { startCV, stopCV, setCVMirrorX, subscribeCV } from "../services/cv/manag
 // Gestures
 import { useGesture } from "../services/cv/useGesture";
 
-// HeroUI
-import { Button } from "@heroui/react";
+// Components
+import FinetuningModal from "./FinetuningModal.jsx";
 
 // Icons
-import { VideoIcon } from "../assets/icons/icons.jsx";
+import { VideoIcon, RocketIcon } from "../assets/icons/icons.jsx";
 
 // DEBUG
 import { cvlog } from "../utils/cvDebug.js";
@@ -51,6 +51,8 @@ export default function CameraPreview({
   // --- Toggle: Start/Stop für Kamera + CV zusammen ---
   const isCamOn = status === "granted";
   const isOn = isCamOn && cvAlive;
+
+  const [showFinetuning, setShowFinetuning] = useState(false);
 
 /*   const toggleAll = async () => {
     if (busy) return;
@@ -349,6 +351,16 @@ useEffect(() => {
           >
             <VideoIcon className={`h-4 w-4 ${statusClass}`} />
           </button>
+          <button
+            type="button"
+            onClick={() => setShowFinetuning((v) => !v)}
+            title={"Fine tune parameters"}
+            aria-label={"Tuning parameters"}
+            className={`absolute bottom-1.5 left-1.5 z-10 rounded-md bg-black/40 ring-1 ring-white/10
+                        px-1.5 py-1 backdrop-blur-sm hover:bg-black/50 active:scale-[0.98]`}
+          >
+            <RocketIcon className={`h-4 w-4 text-blue-400 hover:text-blue-700`} />
+          </button>
       </div>
         
       
@@ -379,7 +391,15 @@ useEffect(() => {
           {isOn ? "Stop" : "Start"}
         </Button>
       </div> */}
-
+    <FinetuningModal
+      open={showFinetuning}
+      onClose={() => setShowFinetuning(false)}
+      onComplete={() => {
+        // optional: notify the app that settings changed
+        // e.g., dispatch an event or set a version state to re-pull localStorage
+        setShowFinetuning(false);
+      }}
+    />
     </div>
   );
 }

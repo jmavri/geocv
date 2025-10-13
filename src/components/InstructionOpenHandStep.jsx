@@ -70,6 +70,8 @@ export default function InstructionOpenHandStep({
 
         <div className="mt-3 relative">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+
             {/* LEFT — real Debug panel */}
             <div className="relative rounded-md border border-white/10 bg-[#19191985] overflow-hidden">
                 <div className="absolute inset-0 p-3">
@@ -100,8 +102,8 @@ export default function InstructionOpenHandStep({
                 {flashOn && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div
-                    className="rounded-full bg-black/40 ring-2 ring-white/20 px-3 py-1 text-sm
-                                animate-[gg-pop_950ms_cubic-bezier(0.2,0.9,0.2,1)]"
+                    className="rounded-full bg-emerald-500/40 ring-2 ring-white/20 px-3 py-1 text-md
+                                animate-[gg-pop_1400ms_cubic-bezier(0.2,0.9,0.2,1)]"
                     >
                     🖐️ Open hand detected
                     </div>
